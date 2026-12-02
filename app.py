@@ -5,9 +5,10 @@ import tempfile
 from datetime import datetime, timezone, timedelta
 import requests
 import edge_tts
-from flask import Flask, request, send_file
+from fastapi import FastAPI, Request, BackgroundTasks
+from fastapi.responses import FileResponse, PlainTextResponse
 
-app = Flask(__name__)
+app = FastAPI()
 
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
 TAVILY_API_KEY = os.environ.get("TAVILY_API_KEY", "")
@@ -143,24 +144,28 @@ def ask_veda(sawaal):
 
     return reply_text
 
-async def make_audio(text, voice, rate, filepath):
-    communicate = edge_tts.Communicate(text, voice, rate=rate)
-    await communicate.save(filepath)
+def remove_file(path: str):
+    if os.path.exists(path):
+        os.remove(path)
 
-@app.route("/", methods=["GET"])
+@app.get("/")
 def home():
-    return "Veda Live Server is Running!"
+    return PlainTextResponse("Veda Live Server is Running!")
 
-@app.route("/", methods=["POST"])
-@app.route("/tts", methods=["POST"])
-@app.route("/ask", methods=["POST"])
-def handle_request():
-    body = request.get_json(silent=True) or {}
+@app.post("/")
+@app.post("/tts")
+@app.post("/ask")
+async def handle_request(request: Request, background_tasks: BackgroundTasks):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+
     voice = body.get("voice", "hi-IN-SwaraNeural")
     rate = body.get("rate", "+15%")
 
-    if "sawaal" in body and body["sawaal"].strip():
-        reply_text = ask_veda(body["sawaal"].strip())
+    if "sawaal" in body and str(body["sawaal"]).strip():
+        reply_text = await asyncio.to_thread(ask_veda, str(body["sawaal"]).strip())
     else:
         reply_text = body.get("text", "सवाल समझ नहीं आया।")
 
@@ -168,9 +173,8 @@ def handle_request():
     tmp_path = tmp.name
     tmp.close()
 
-    asyncio.run(make_audio(reply_text, voice, rate, tmp_path))
-    return send_file(tmp_path, mimetype="audio/mpeg", as_attachment=True, download_name="demo_tts.mp3")
+    communicate = edge_tts.Communicate(reply_text, voice, rate=rate)
+    await communicate.save(tmp_path)
 
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
+    background_tasks.add_task(remove_file, tmp_path)
+    return FileResponse(tmp_path, media_type="audio/mpeg", filename="demo_tts.mp3")
