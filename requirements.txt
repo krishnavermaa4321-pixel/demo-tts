@@ -1,4 +1,4 @@
-fastapi
-uvicorn
+flask
 edge-tts
-pydantic
+requests
+gunicorn
