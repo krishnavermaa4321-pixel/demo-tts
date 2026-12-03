@@ -31,7 +31,7 @@ CUSTOM_RULES = """
   5) Agar user 'भगवान कृष्ण' ya 'श्रीकृष्ण' ke baare me poochhe, toh unhe creator se confuse mat karo aur Bhagwan Shri Krishna ke baare me sahi jawab do.
 - NO DUMB CONFIRMATION RULE: Kabhi bhi 'क्या आप ... के बारे में पूछ रहे/रही हैं?' jaisa faltu confirmation sawal mat poochho. Seedha jawab do.
 - TITHI, VRAT AUR TYOHAR: Kisi bhi tithi, vrat ya tyohar (Ekadashi, Purnima, Amavasya, Pradosh, Holi, Diwali) par 2-3 line me tareekh + din aur tithi kab se kab tak lag rahi hai (jaise 'सुबह 11 बजकर 20 मिनट से अगले दिन दोपहर 1 बजकर 10 मिनट तक') zaroor batao. Koi nibandh mat sunao.
-- WEATHER RULE: Jab live weather data diya jaye toh usi city/state ka naam lekar current temperature, kaisa mehsoos ho raha hai (feels like) aur mausam ka haal 1-2 line me seedha batao.
+- WEATHER RULE: Jab live weather data diya jaye toh usi city/state ka naam lekar current temperature (डिग्री सेल्सियस me) aur mausam ka haal 1-2 line me seedha batao. Kabhi mat kaho ki temperature nahi mil raha.
 - SHORT ANSWER: Normal jawab sirf 1-2 line me seedhe do.
 - MANTRA & COUNTING: Mantra me har line ke baad '।' aur nayi line lagao. Ginti seedhe '1, 2, 3, 4, 5' bina extra break ke likho.
 """
@@ -111,60 +111,99 @@ def get_candidate_models() -> list:
 
 WEATHER_CODES = {0: "बिल्कुल साफ़ आसमान", 1: "ज़्यादातर साफ़ मौसम", 2: "हल्के बादल", 3: "घने बादल", 45: "कोहरा", 48: "घना कोहरा", 51: "हल्की बूंदाबांदी", 53: "बूंदाबांदी", 55: "तेज़ बूंदाबांदी", 61: "हल्की बारिश", 63: "बारिश", 65: "तेज़ बारिश", 80: "बारिश की बौछार", 95: "आंधी और बारिश"}
 
+QUICK_LOCATIONS = {
+    "बदायूं": "Budaun", "बदायूँ": "Budaun", "budaun": "Budaun", "badaun": "Budaun",
+    "बरेली": "Bareilly", "bareilly": "Bareilly", "आगरा": "Agra", "agra": "Agra",
+    "दिल्ली": "New Delhi", "delhi": "New Delhi", "मुंबई": "Mumbai", "mumbai": "Mumbai",
+    "लखनऊ": "Lucknow", "lucknow": "Lucknow", "उत्तर प्रदेश": "Lucknow", "uttar pradesh": "Lucknow",
+    "जयपुर": "Jaipur", "jaipur": "Jaipur", "राजस्थान": "Jaipur", "rajasthan": "Jaipur",
+    "पटना": "Patna", "patna": "Patna", "बिहार": "Patna", "bihar": "Patna",
+    "कानपुर": "Kanpur", "kanpur": "Kanpur", "वाराणसी": "Varanasi", "बनारस": "Varanasi", "varanasi": "Varanasi",
+    "प्रयागराज": "Prayagraj", "prayagraj": "Prayagraj", "मेरठ": "Meerut", "meerut": "Meerut",
+    "नोएडा": "Noida", "noida": "Noida", "गाजियाबाद": "Ghaziabad", "ghaziabad": "Ghaziabad",
+    "देहरादून": "Dehradun", "उत्तराखंड": "Dehradun", "uttarakhand": "Dehradun",
+    "शिमला": "Shimla", "हिमाचल": "Shimla", "himachal": "Shimla",
+    "भोपाल": "Bhopal", "मध्य प्रदेश": "Bhopal", "madhya pradesh": "Bhopal",
+    "अहमदाबाद": "Ahmedabad", "गुजरात": "Ahmedabad", "gujarat": "Ahmedabad",
+    "चंडीगढ़": "Chandigarh", "पंजाब": "Chandigarh", "हरियाणा": "Chandigarh",
+    "कोलकाता": "Kolkata", "बंगाल": "Kolkata", "चेन्नई": "Chennai", "तमिलनाडु": "Chennai",
+    "बेंगलुरु": "Bengaluru", "कर्नाटक": "Bengaluru", "हैदराबाद": "Hyderabad", "तेलंगाना": "Hyderabad",
+}
+
 def extract_weather_location(user_message: str, model_name: str) -> str:
+    low = user_message.lower()
+    for k, v in QUICK_LOCATIONS.items():
+        if k in low:
+            return v
     clean_q = re.sub(r"\b(sara|sarah|saraa|सारा)\b", "", user_message, flags=re.IGNORECASE).strip()
-    prompt = (
-        "Extract the Indian city, town, district, or state mentioned in the user's weather question and output ONLY its English name. "
-        "If an Indian state is mentioned (e.g. Rajasthan, Bihar, Uttar Pradesh, Maharashtra, Madhya Pradesh, Gujarat, Punjab, Haryana, Himachal Pradesh, Uttarakhand, West Bengal, Tamil Nadu, Karnataka, Kerala, Telangana, Odisha, Jharkhand, Chhattisgarh, Assam, Jammu and Kashmir), output its capital city name in English (e.g. Jaipur, Patna, Lucknow, Mumbai, Bhopal, Ahmedabad, Chandigarh, Shimla, Dehradun, Kolkata, Chennai, Bengaluru, Thiruvananthapuram, Hyderabad, Bhubaneswar, Ranchi, Raipur, Guwahati, Srinagar). "
-        "If NO city or state is mentioned, output ONLY: Budaun\n"
-        f"User question: {clean_q}"
-    )
-    try:
-        res = groq_client.chat.completions.create(
-            model=model_name,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.0,
-            max_tokens=20,
-        )
-        loc = re.sub(r"<think>[\s\S]*?</think>", "", res.choices[0].message.content or "", flags=re.IGNORECASE)
-        loc = re.sub(r"[\"'*.\n\r]", "", loc).split(",")[0].strip()
-        if loc and len(loc) <= 35:
-            return loc
-    except Exception:
-        pass
+    if groq_client:
+        try:
+            prompt = (
+                "Extract the Indian city, district, or state from the question and output ONLY its English city name (if a state is named, output its capital city). "
+                "If NO city or state is mentioned, output ONLY: Budaun\nQuestion: " + clean_q
+            )
+            res = groq_client.chat.completions.create(model=model_name, messages=[{"role": "user", "content": prompt}], temperature=0.0, max_tokens=15)
+            loc = re.sub(r"<think>[\s\S]*?</think>", "", res.choices[0].message.content or "", flags=re.IGNORECASE)
+            loc = re.sub(r"[\"'*.\n\r]", "", loc).split(",")[0].strip()
+            if loc and len(loc) <= 30:
+                return loc
+        except Exception:
+            pass
     return DEFAULT_CITY
 
 def get_live_weather(city: str = DEFAULT_CITY):
     target = re.split(r"[,/]", (city or "").strip())[0].strip() or DEFAULT_CITY
+
+    # Layer 1: Open-Meteo API
     try:
-        if target.lower() in ("budaun", "badaun", "बदायूं", "बदायूँ"):
+        if target.lower() in ("budaun", "badaun"):
             lat, lon, display_city = 28.0337, 79.1265, "Budaun, Uttar Pradesh"
         else:
-            geo = requests.get("https://geocoding-api.open-meteo.com/v1/search", params={"name": target, "count": 1, "language": "en", "format": "json", "countryCode": "IN"}, timeout=8).json()
+            geo = requests.get("https://geocoding-api.open-meteo.com/v1/search", params={"name": target, "count": 1, "language": "en", "format": "json", "countryCode": "IN"}, timeout=6).json()
             if not geo.get("results"):
-                geo = requests.get("https://geocoding-api.open-meteo.com/v1/search", params={"name": target, "count": 1, "language": "en", "format": "json"}, timeout=8).json()
-            if not geo.get("results"):
-                return json.dumps({"error": f"{target} शहर नहीं मिला।"}, ensure_ascii=False)
+                geo = requests.get("https://geocoding-api.open-meteo.com/v1/search", params={"name": target, "count": 1, "language": "en", "format": "json"}, timeout=6).json()
             p = geo["results"][0]
             lat, lon, display_city = p["latitude"], p["longitude"], f"{p.get('name')}, {p.get('admin1', '')}"
 
-        w = requests.get("https://api.open-meteo.com/v1/forecast", params={"latitude": lat, "longitude": lon, "current": "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m", "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code", "timezone": "Asia/Kolkata", "forecast_days": 2}, timeout=8).json()
+        w = requests.get("https://api.open-meteo.com/v1/forecast", params={"latitude": lat, "longitude": lon, "current": "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m", "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max", "timezone": "Asia/Kolkata", "forecast_days": 2}, timeout=6).json()
         curr, daily = w.get("current", {}), w.get("daily", {})
-        return json.dumps({
-            "city": display_city,
-            "current_temperature_c": curr.get("temperature_2m"),
-            "feels_like_c": curr.get("apparent_temperature"),
-            "condition": WEATHER_CODES.get(curr.get("weather_code"), "सामान्य मौसम"),
-            "humidity_percent": curr.get("relative_humidity_2m"),
-            "wind_kmh": curr.get("wind_speed_10m"),
-            "today_max_c": daily.get("temperature_2m_max", [None])[0],
-            "today_min_c": daily.get("temperature_2m_min", [None])[0],
-            "rain_chance_percent": daily.get("precipitation_probability_max", [0])[0],
-            "tomorrow_max_c": daily.get("temperature_2m_max", [None, None])[1],
-            "tomorrow_condition": WEATHER_CODES.get(daily.get("weather_code", [0, 0])[1], "सामान्य मौसम"),
-        }, ensure_ascii=False)
-    except Exception as e:
-        return json.dumps({"error": str(e)})
+        if curr.get("temperature_2m") is not None:
+            return json.dumps({
+                "source": "open-meteo",
+                "city": display_city,
+                "current_temperature_c": curr.get("temperature_2m"),
+                "feels_like_c": curr.get("apparent_temperature"),
+                "condition": WEATHER_CODES.get(curr.get("weather_code"), "सामान्य मौसम"),
+                "humidity_percent": curr.get("relative_humidity_2m"),
+                "today_max_c": daily.get("temperature_2m_max", [None])[0],
+                "today_min_c": daily.get("temperature_2m_min", [None])[0],
+                "rain_chance_percent": daily.get("precipitation_probability_max", [0])[0],
+            }, ensure_ascii=False)
+    except Exception:
+        pass
+
+    # Layer 2: wttr.in Backup API
+    try:
+        wttr = requests.get(f"https://wttr.in/{target.replace(' ', '+')}?format=j1", headers={"User-Agent": "curl/7.68.0"}, timeout=6).json()
+        cc = wttr.get("current_condition", [{}])[0]
+        if cc.get("temp_C") is not None:
+            desc = (cc.get("weatherDesc") or [{}])[0].get("value", "Clear")
+            return json.dumps({
+                "source": "wttr",
+                "city": target,
+                "current_temperature_c": cc.get("temp_C"),
+                "feels_like_c": cc.get("FeelsLikeC"),
+                "condition": desc,
+                "humidity_percent": cc.get("humidity"),
+            }, ensure_ascii=False)
+    except Exception:
+        pass
+
+    # Layer 3: Tavily Live Search Backup
+    if TAVILY_API_KEY:
+        return search_web(f"{target} India current weather temperature today", city="")
+
+    return json.dumps({"error": "Weather unavailable"}, ensure_ascii=False)
 
 def search_web(query: str, city: str = ""):
     if not TAVILY_API_KEY:
@@ -219,7 +258,7 @@ def ask_ai(user_message: str) -> str:
     low = user_message.lower()
     is_long = any(w in low for w in ("mantra", "मंत्र", "shloka", "श्लोक", "chalisa", "चालीसा", "aarti", "आरती", "ginti", "गिनती", "counting", "kahani", "कहानी", "story", "nibandh", "निबंध", "shayari", "शायरी", "kavita", "कविता"))
     is_panchang = any(w in low for w in ("ekadashi", "एकादशी", "purnima", "पूर्णिमा", "amavasya", "अमावस्या", "pradosh", "प्रदोष", "chaturthi", "चतुर्थी", "vrat", "व्रत", "tithi", "तिथि", "tyohar", "त्योहार", "holi", "होली", "diwali", "दिवाली", "navratri", "नवरात्रि", "shivratri", "शिवरात्रि", "muhurat", "मुहूर्त", "kitne baje se", "कितने बजे से", "kab se kab tak", "कब से कब तक", "lag rahi", "लग रही"))
-    is_weather = any(w in low for w in ("weather", "वेदर", "temperature", "तापमान", "टेंपरेचर", "mausam", "मौसम", "garmi", "गर्मी", "sardi", "सर्दी", "thand", "ठंड", "barish", "बारिश", "कोहरा", "धूप"))
+    is_weather = any(w in low for w in ("weather", "वेदर", "temperature", "तापमान", "टेंपरेचर", "mausam", "मौसम", "garmi", "गर्मी", "sardi", "सर्दी", "thand", "ठंड", "barish", "बारिश", "कोहरा", "धूप", "डिग्री", "degree"))
 
     candidates = [CACHED_MODEL] if CACHED_MODEL else get_candidate_models()
     active_m = candidates[0] if candidates else "llama-3.1-8b-instant"
@@ -228,7 +267,7 @@ def ask_ai(user_message: str) -> str:
     if is_weather:
         target_loc = extract_weather_location(user_message, active_m)
         wdata = get_live_weather(target_loc)
-        extra_ctx += f"\n\nLIVE WEATHER DATA FOR {target_loc} (Isi live data se seedha current temperature aur mausam 1-2 line me batao):\n{wdata}"
+        extra_ctx += f"\n\nLIVE WEATHER DATA FOR {target_loc} (Isi live data se seedha {target_loc} ka current temperature aur mausam 1-2 line me batao):\n{wdata}"
 
     if is_panchang:
         cq = re.sub(r"\b(sara|sarah|saraa|सारा)\b", "", user_message, flags=re.IGNORECASE).strip()
