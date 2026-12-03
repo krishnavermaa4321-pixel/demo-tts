@@ -15,16 +15,16 @@ from gtts import gTTS
 app = Flask(__name__)
 
 # =====================================================================
-# 1. APNE AI KE NIYAM (YAHAN SE JAB CHAHO RULES CHANGE KARO)
+# 1. SARA KE NIYAM (YAHAN SE JAB CHAHO RULES CHANGE KARO)
 # =====================================================================
-ASSISTANT_NAME = "Veda"
+ASSISTANT_NAME = "Sara"
 CREATOR_NAME = "Krishna"
 DEFAULT_CITY = "Budaun"
 DEFAULT_STATE = "Uttar Pradesh"
-VOICE_GENDER = "female"  # "female" (Ananya Hindi) ya "male" (Madhur Hindi)
+VOICE_GENDER = "female"  # "female" (Ananya Pro Hindi) ya "male" (Madhur Hindi)
 
 CUSTOM_RULES = """
-- Tumhara naam Veda hai aur tumhe Krishna ji ne banaya hai.
+- Tumhara naam Sara hai aur tumhe Krishna ji ne banaya hai.
 - Jab koi poochhe 'Krishna ji kaun hain?' ya tumhare banane wale ke baare me poochhe, toh hamesha bolo: 'Krishna ji mere creator hain' (kabhi bhi 'निर्माता' shabd mat bolo).
 - Bilkul ChatGPT aur Gemini ki tarah aam bolchal ki natural Hindi aur Hinglish me baat karo, jaise ek samajhdar dost baat karta hai.
 - Bhaari aur kitabi shuddh Hindi shabdon ka istemal BILKUL mat karo. Aam Hinglish/Hindi shabd use karo: jaise 'निर्माता' ki jagah 'creator', 'मानव' ki jagah 'insaan', 'अस्थियां' ki jagah 'haddiyan', 'समय' ki jagah 'time', 'मौसम' ke saath 'weather', 'समाचार' ki jagah 'news ya khabar', 'परंतु' ki jagah 'lekin'.
@@ -39,11 +39,12 @@ CUSTOM_RULES = """
 """
 # =====================================================================
 
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
-TAVILY_API_KEY = os.environ.get("TAVILY_API_KEY", "")
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
+TAVILY_API_KEY = os.environ.get("TAVILY_API_KEY", "").strip()
 groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 
 chat_history = []
+CACHED_MODEL = None
 
 
 def get_indian_time_str():
@@ -53,7 +54,43 @@ def get_indian_time_str():
 
 
 # =====================================================================
-# 2. LIVE WEATHER TOOL (DEFAULT: BUDAUN, YA KOI BHI CITY)
+# 2. AUTO-DETECT ACTIVE GROQ MODEL (KABHI 404 MODEL ERROR NAHI AAYEGA)
+# =====================================================================
+def get_candidate_models() -> list:
+    if not groq_client:
+        return []
+    try:
+        models_resp = groq_client.models.list()
+        all_ids = [m.id for m in getattr(models_resp, "data", []) if getattr(m, "id", None)]
+        skip_words = ("whisper", "guard", "tts", "embed", "safeguard", "orpheus", "vision", "compound")
+        chat_models = [mid for mid in all_ids if not any(w in mid.lower() for w in skip_words)]
+
+        preferred_keywords = [
+            "llama-3.3-70b",
+            "llama-4",
+            "llama-3.1-70b",
+            "70b",
+            "qwen",
+            "llama-3.1-8b",
+            "llama",
+        ]
+        ordered = []
+        for kw in preferred_keywords:
+            for mid in chat_models:
+                if kw in mid.lower() and mid not in ordered:
+                    ordered.append(mid)
+        for mid in chat_models:
+            if mid not in ordered:
+                ordered.append(mid)
+        if ordered:
+            return ordered
+    except Exception:
+        pass
+    return ["llama-3.1-8b-instant"]
+
+
+# =====================================================================
+# 3. LIVE WEATHER TOOL (DEFAULT: BUDAUN, YA KOI BHI CITY)
 # =====================================================================
 WEATHER_CODES = {
     0: "bilkul saaf aasman",
@@ -87,14 +124,12 @@ def get_live_weather(city: str = DEFAULT_CITY):
     target_city = normalize_city(city)
     try:
         geo_url = "https://geocoding-api.open-meteo.com/v1/search"
-        # Pehle India ke andar search karein taaki Agra/Meerut/Budaun exact India ke milein
         geo_res = requests.get(
             geo_url,
             params={"name": target_city, "count": 1, "language": "en", "format": "json", "countryCode": "IN"},
             timeout=8,
         ).json()
 
-        # Agar India me na mile (jaise London/Dubai), toh worldwide search karein
         if not geo_res.get("results"):
             geo_res = requests.get(
                 geo_url,
@@ -148,7 +183,7 @@ def get_live_weather(city: str = DEFAULT_CITY):
 
 
 # =====================================================================
-# 3. LIVE INTERNET & LOCAL NEWS SEARCH TOOL (DEFAULT: BUDAUN)
+# 4. LIVE INTERNET & LOCAL NEWS SEARCH TOOL (DEFAULT: BUDAUN)
 # =====================================================================
 def search_web(query: str, city: str = DEFAULT_CITY):
     if not TAVILY_API_KEY:
@@ -157,7 +192,6 @@ def search_web(query: str, city: str = DEFAULT_CITY):
     target_city = normalize_city(city)
     clean_query = (query or "").strip()
 
-    # Agar query me city ka naam pehle se nahi hai aur news/local info hai, toh target_city jod dein
     if target_city.lower() not in clean_query.lower():
         search_query = f"{target_city} Uttar Pradesh {clean_query}" if target_city == DEFAULT_CITY else f"{target_city} {clean_query}"
     else:
@@ -190,7 +224,7 @@ def search_web(query: str, city: str = DEFAULT_CITY):
 
 
 # =====================================================================
-# 4. SMART AI BRAIN (GROQ LLAMA-3.3-70B + FUNCTION CALLING)
+# 5. SARA SMART AI BRAIN (AUTO-MODEL + FUNCTION CALLING)
 # =====================================================================
 TOOLS = [
     {
@@ -235,16 +269,76 @@ TOOLS = [
 
 
 def clean_for_voice(text: str) -> str:
-    # Markdown symbols hatayein, lekin line breaks (\n) bachaye rakhein taaki TTS saans le sake
     text = re.sub(r"[*#_`~]", "", text)
     lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines()]
     text = "\n".join([line for line in lines if line])
-    # Ginti ke numbers ke beech thoda pause daalein taaki tez na bole
     text = re.sub(r"\b(\d{1,3})\s*[,،]\s*(?=\d{1,3}\b)", r"\1... ", text)
     return text
 
 
+def run_completion_with_model(model_name: str, base_messages: list, user_message: str) -> str:
+    messages = list(base_messages)
+    response = groq_client.chat.completions.create(
+        model=model_name,
+        messages=messages,
+        tools=TOOLS,
+        tool_choice="auto",
+        temperature=0.4,
+        max_tokens=900,
+    )
+
+    msg = response.choices[0].message
+
+    if msg.tool_calls:
+        messages.append({
+            "role": "assistant",
+            "content": msg.content or "",
+            "tool_calls": [
+                {
+                    "id": tc.id,
+                    "type": "function",
+                    "function": {
+                        "name": tc.function.name,
+                        "arguments": tc.function.arguments,
+                    },
+                }
+                for tc in msg.tool_calls
+            ],
+        })
+
+        for tool_call in msg.tool_calls:
+            fn_name = tool_call.function.name
+            args = json.loads(tool_call.function.arguments or "{}")
+
+            if fn_name == "get_live_weather":
+                tool_result = get_live_weather(args.get("city", DEFAULT_CITY))
+            elif fn_name == "search_web":
+                tool_result = search_web(
+                    args.get("query", user_message),
+                    args.get("city", DEFAULT_CITY),
+                )
+            else:
+                tool_result = json.dumps({"error": "Unknown tool"})
+
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tool_call.id,
+                "content": tool_result,
+            })
+
+        final_res = groq_client.chat.completions.create(
+            model=model_name,
+            messages=messages,
+            temperature=0.4,
+            max_tokens=900,
+        )
+        return final_res.choices[0].message.content or ""
+
+    return msg.content or ""
+
+
 def ask_ai(user_message: str) -> str:
+    global CACHED_MODEL
     if not groq_client:
         return "Server par GROQ_API_KEY set nahi hai bhai."
 
@@ -258,87 +352,46 @@ Current Live Context:
 - Jawab me markdown symbols (*, #, -) bilkul mat lagao, seedhe bolne layak vakya likho.
 """.strip()
 
-    messages = [{"role": "system", "content": system_prompt}]
-    messages.extend(chat_history[-8:])
-    messages.append({"role": "user", "content": user_message})
+    base_messages = [{"role": "system", "content": system_prompt}]
+    base_messages.extend(chat_history[-8:])
+    base_messages.append({"role": "user", "content": user_message})
 
-    try:
-        response = groq_client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
-            messages=messages,
-            tools=TOOLS,
-            tool_choice="auto",
-            temperature=0.4,
-            max_tokens=900,
-        )
+    candidates = [CACHED_MODEL] if CACHED_MODEL else get_candidate_models()
+    last_error = ""
 
-        msg = response.choices[0].message
+    for model_name in candidates:
+        try:
+            raw_reply = run_completion_with_model(model_name, base_messages, user_message)
+            CACHED_MODEL = model_name
+            reply = clean_for_voice(raw_reply or "Maaf karna bhai, main samajh nahi paya.")
 
-        if msg.tool_calls:
-            messages.append({
-                "role": "assistant",
-                "content": msg.content or "",
-                "tool_calls": [
-                    {
-                        "id": tc.id,
-                        "type": "function",
-                        "function": {
-                            "name": tc.function.name,
-                            "arguments": tc.function.arguments,
-                        },
-                    }
-                    for tc in msg.tool_calls
-                ],
-            })
+            chat_history.append({"role": "user", "content": user_message})
+            chat_history.append({"role": "assistant", "content": reply})
+            if len(chat_history) > 12:
+                del chat_history[:-12]
 
-            for tool_call in msg.tool_calls:
-                fn_name = tool_call.function.name
-                args = json.loads(tool_call.function.arguments or "{}")
+            return reply
+        except Exception as e:
+            last_error = str(e)
+            CACHED_MODEL = None
+            retry_errors = ("404", "model_not_found", "decommissioned", "tool", "does not support")
+            if any(err in last_error.lower() for err in retry_errors):
+                continue
+            break
 
-                if fn_name == "get_live_weather":
-                    tool_result = get_live_weather(args.get("city", DEFAULT_CITY))
-                elif fn_name == "search_web":
-                    tool_result = search_web(
-                        args.get("query", user_message),
-                        args.get("city", DEFAULT_CITY),
-                    )
-                else:
-                    tool_result = json.dumps({"error": "Unknown tool"})
-
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": tool_call.id,
-                    "content": tool_result,
-                })
-
-            final_res = groq_client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
-                messages=messages,
-                temperature=0.4,
-                max_tokens=900,
-            )
-            reply = final_res.choices[0].message.content
-        else:
-            reply = msg.content
-
-        reply = clean_for_voice(reply or "Maaf karna bhai, main samajh nahi paya.")
-
-        chat_history.append({"role": "user", "content": user_message})
-        chat_history.append({"role": "assistant", "content": reply})
-        if len(chat_history) > 12:
-            del chat_history[:-12]
-
-        return reply
-    except Exception as e:
-        return f"Server error aaya hai bhai: {str(e)}"
+    return f"Server error aaya hai bhai: {last_error}"
 
 
 # =====================================================================
-# 5. SMART PACING & NATURAL VOICE (EDGE-TTS + GTTS FALLBACK)
+# 6. SMART PACING & NATURAL VOICE (EDGE-TTS + GTTS FALLBACK)
 # =====================================================================
 def is_mantra_or_counting(text: str) -> bool:
-    mantra_words = ["ॐ", "स्वाहा", "नमः", "गायत्री", "मंत्र", "श्लोक", "तत्सवितुर्वरेण्यं"]
-    if any(word in text for word in mantra_words):
+    mantra_words = [
+        "ॐ", "स्वाहा", "नमः", "गायत्री", "मंत्र", "श्लोक", "तत्सवितुर्वरेण्यं",
+        "gayatri", "mantra", "swaha", "namah", "shloka", "om bhur",
+    ]
+    low_text = text.lower()
+    if any(word in low_text for word in mantra_words):
         return True
     if len(re.findall(r"\b\d+\b", text)) >= 8:
         return True
@@ -354,7 +407,7 @@ async def _generate_edge_audio(text: str, filepath: str):
 
 def cleanup_old_audio():
     now = time.time()
-    for f in glob.glob("/tmp/veda_*.mp3"):
+    for f in glob.glob("/tmp/sara_*.mp3"):
         try:
             if now - os.path.getmtime(f) > 300:
                 os.remove(f)
@@ -364,7 +417,7 @@ def cleanup_old_audio():
 
 def text_to_mp3(text: str) -> str:
     cleanup_old_audio()
-    filepath = f"/tmp/veda_{uuid.uuid4().hex}.mp3"
+    filepath = f"/tmp/sara_{uuid.uuid4().hex}.mp3"
     try:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
@@ -378,11 +431,11 @@ def text_to_mp3(text: str) -> str:
 
 
 # =====================================================================
-# 6. API ROUTES (PHONE AUR ESP32-S3 SOUND BOX DONO KE LIYE)
+# 7. API ROUTES (PHONE AUR ESP32-S3 SOUND BOX DONO KE LIYE)
 # =====================================================================
 def extract_query():
     data = request.get_json(silent=True) or {}
-    return (
+    query = (
         data.get("text")
         or data.get("q")
         or data.get("prompt")
@@ -395,13 +448,19 @@ def extract_query():
         or ""
     ).strip()
 
+    # Mic agar kabhi Sara ki spelling thodi badal de toh auto-fix karein
+    query = re.sub(r"(?:^|\s)(sarah|saraa|सारा)(?=\s|$|[?.!,])", " Sara", query, flags=re.IGNORECASE)
+    return query.strip()
+
 
 @app.route("/", methods=["GET"])
 def home():
+    active = CACHED_MODEL or (get_candidate_models()[0] if groq_client else "No API Key")
     return jsonify({
         "status": "online",
         "assistant": ASSISTANT_NAME,
         "default_city": DEFAULT_CITY,
+        "active_model": active,
         "time_ist": get_indian_time_str(),
     })
 
@@ -412,7 +471,7 @@ def chat():
     if not user_text:
         return jsonify({"error": "Koi sawal nahi mila."}), 400
     reply = ask_ai(user_text)
-    return jsonify({"reply": reply, "city": DEFAULT_CITY})
+    return jsonify({"reply": reply, "assistant": ASSISTANT_NAME, "city": DEFAULT_CITY, "model": CACHED_MODEL})
 
 
 @app.route("/tts", methods=["GET", "POST"])
