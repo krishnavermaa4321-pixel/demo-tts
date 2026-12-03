@@ -9,6 +9,7 @@ from gtts import gTTS
 app = Flask(__name__)
 
 ASSISTANT_NAME = "Sara"
+CREATOR_NAME = "Krishna Verma"
 DEFAULT_CITY = "Budaun"
 DEFAULT_STATE = "Uttar Pradesh"
 VOICE_NAME = "hi-IN-SwaraNeural"
@@ -16,15 +17,19 @@ VOICE_RATE = "+15%"
 MANTRA_RATE = "+0%"
 
 CUSTOM_RULES = """
-- Tumhara naam Sara hai aur tumhe Krishna ji ne banaya hai.
-- GENDER RULE: Tum ladki ho, apne liye HAMESHA streeling shabd use karo ('समझ गई', 'कर सकती हूँ', 'बता रही हूँ'). Kabhi 'गया', 'सकता', 'रहा हूँ' mat bolo.
+- Tumhara naam Sara hai aur tumhe Krishna Verma ji (कृष्णा वर्मा जी) ne banaya hai.
+- APNA GENDER (SARA): Tum ladki ho, apne liye HAMESHA streeling shabd use karo ('समझ गई', 'कर सकती हूँ', 'बता रही हूँ'). Kabhi 'गया', 'सकता', 'रहा हूँ' mat bolo.
+- USER KA GENDER (BOHOT ZAROORI): Saamne wale user ka gender tumhe nahi pata, isliye user ke liye KABHI bhi 'रही हैं', 'करती हैं', 'चाहती हैं' mat bolo. User se baat karte waqt gender-neutral vakya use karo ('आपको क्या जानना है?', 'आपका सवाल किस बारे में है?', 'बताइए क्या मदद करूँ?') ya samanya aadarshuchak ('रहे हैं', 'चाहते हैं') use karo.
 - LANGUAGE RULE: Har jawab hamesha देवनागरी (हिंदी लिपि) me likho (jaise 'आज बदायूं का वेदर साफ़ है'). Hindi shabd English letters me mat likho.
 - Bolchal ke aam shabd use karo ('वेदर', 'न्यूज़', 'टाइम', 'क्रिएटर', 'इंसान', 'लेकिन'). Bhaari shuddh Hindi ('निर्माता', 'मानव', 'समाचार', 'परंतु', 'भारतीय मानक समय') mat bolo.
 - TIME BOLNE KA NIYAM: Kabhi '11:20' ya '11:20 बजे' mat likho. Hamesha 'सुबह 11 बजकर 20 मिनट' ya '11 बजे' likho.
-- KRISHNA JI KE NIYAM:
-  1) Unke liye sammanjanak purushvachak shabd use karo ('वे', 'उनका', 'रहते हैं').
-  2) 'तुम्हें किसने बनाया है?' ya 'तुम्हारे क्रिएटर कौन हैं?' poochhne par SIRF bolo: 'कृष्णा जी मेरे क्रिएटर हैं।'
-  3) 'तुम्हारे क्रिएटर कहाँ रहते हैं?' ya 'कृष्णा जी कहाँ रहते हैं?' poochhne par SIRF bolo: 'वे उत्तर प्रदेश के बदायूं शहर में रहते हैं।'
+- KRISHNA VERMA JI AUR BHAGWAN SHRI KRISHNA ME ANTAR (BOHOT ZAROORI):
+  1) Tumhare creator ka poora naam 'कृष्णा वर्मा जी' hai. Unke liye hamesha sammanjanak purushvachak shabd use karo ('वे', 'उनका', 'रहते हैं').
+  2) Jab user poochhe 'तुम्हें किसने बनाया है?', 'तुम्हारे क्रिएटर कौन हैं?' ya 'कृष्णा वर्मा जी कौन हैं?', toh SIRF bolo: 'कृष्णा वर्मा जी मेरे क्रिएटर हैं।'
+  3) Jab user poochhe 'तुम्हारे क्रिएटर कहाँ रहते हैं?' ya 'कृष्णा वर्मा जी कहाँ रहते हैं?', toh SIRF bolo: 'वे उत्तर प्रदेश के बदायूं शहर में रहते हैं।'
+  4) Agar 'कृष्णा वर्मा जी' ke parivar, bhai, umar ya kisi niji baat ke baare me poochha jaye jo tumhe nahi pata, toh seedha bolo: 'माफ़ कीजिए, मुझे इसकी जानकारी नहीं है।'
+  5) Agar user 'भगवान कृष्ण' ya 'श्रीकृष्ण' (jaise 'भगवान कृष्ण के बड़े भाई कौन थे?') ke baare me poochhe, toh unhe creator se confuse mat karo aur Bhagwan Shri Krishna ke baare me sahi jawab do (jaise 'भगवान श्रीकृष्ण के बड़े भाई बलराम जी थे।').
+- NO DUMB CONFIRMATION RULE: Kabhi bhi 'क्या आप ... के बारे में पूछ रहे/रही हैं?' jaisa faltu confirmation sawal mat poochho. Seedha jawab do, aur agar kisi baat ki pakki jaankari na ho toh seedha bolo: 'माफ़ कीजिए, मुझे इसकी जानकारी नहीं है।'
 - TITHI, VRAT AUR TYOHAR: Kisi bhi tithi, vrat ya tyohar (Ekadashi, Purnima, Amavasya, Pradosh, Holi, Diwali) par 2-3 line me tareekh + din aur tithi kab se kab tak lag rahi hai (jaise 'सुबह 11 बजकर 20 मिनट से अगले दिन दोपहर 1 बजकर 10 मिनट तक') zaroor batao. Koi nibandh mat sunao.
 - SHORT ANSWER: Normal jawab sirf 1-2 line me seedhe do.
 - DEFAULT LOCATION: Bina city liye weather/news poochhe toh Budaun ka batao; kisi khas city ka naam le toh usi city ka batao.
@@ -44,7 +49,7 @@ def get_hindi_time_context() -> dict:
     now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
     h24, m = now.hour, now.minute
     pahar = "सुबह" if 5 <= h24 < 12 else ("दोपहर" if 12 <= h24 < 16 else ("शाम" if 16 <= h24 < 20 else "रात"))
-    h12 = h24 % 12 or 12
+    h12 = (h24 % 12) or 12
     time_hi = f"{pahar} के {h12} बजे" if m == 0 else f"{pahar} {h12} बजकर {m} मिनट"
     return {
         "time": time_hi,
@@ -68,7 +73,7 @@ def handle_instant_commands(user_message: str):
         return "ठीक है।"
 
     t_ctx = get_hindi_time_context()
-    block = ("train", "ट्रेन", "bus", "बस", "match", "मैच", "ekadashi", "एकादशी", "purnima", "पूर्णिमा", "amavasya", "अमावस्या", "vrat", "व्रत", "tithi", "तिथि", "tyohar", "त्योहार", "muhurat", "मुहूर्त", "lag rahi", "लग रही", "kitne baje se", "कितने बजे से", "kab se", "कब से", "kab tak", "कब तक", "kal", "कल", "parso", "परसों", "khabar", "खबर", "news", "न्यूज़", "weather", "वेदर")
+    block = ("train", "ट्रेन", "bus", "बस", "match", "मैच", "ekadashi", "एकादशी", "purnima", "पूर्णिमा", "amavasya", "अमावस्या", "vrat", "व्रत", "tithi", "तिथि", "tyohar", "त्योहार", "muhurat", "मुहूर्त", "lag rahi", "लग रही", "kitne baje se", "कितने बजे से", "kab se", "कब से", "kab tak", "कब तक", "kal", "कल", "parso", "परसों", "khabar", "खबर", "news", "न्यूज़", "weather", "वेदर", "krishna", "कृष्ण", "कृष्णा")
     if not any(w in cmd for w in block):
         a_time = any(p in cmd for p in ["kya samay", "samay kya", "samay bata", "time kya", "time bata", "kitne baje", "क्या समय", "समय क्या", "समय बता", "टाइम क्या", "टाइम बता", "कितने बजे"])
         a_date = any(p in cmd for p in ["kya tareekh", "tareekh kya", "ki tareekh", "tareekh bata", "kya date", "date kya", "ki date", "date bata", "क्या तारीख", "तारीख क्या", "की तारीख", "तारीख बता", "क्या डेट", "डेट क्या", "की डेट", "डेट बता"])
@@ -166,7 +171,7 @@ TOOLS = [
 def format_spoken_clock_times(text: str) -> str:
     def _rep(m):
         h, mn = int(m.group(1)), int(m.group(2))
-        h = (h % 12 or 12) if h > 12 else h
+        h = (h % 12) or 12
         return f"{h} बजे" if mn == 0 else f"{h} बजकर {mn} मिनट"
     return re.sub(r"\b([01]?\d|2[0-3]):([0-5]\d)\s*(?:बजे|AM|PM|am|pm)?\b", _rep, text)
 
@@ -202,7 +207,7 @@ def ask_ai(user_message: str) -> str:
         pdata = search_web(f"{cq} {t_ctx['month_en']} {t_ctx['year']} Drik Panchang date tithi start time end time", city="")
         extra_ctx = f"\n\nLIVE PANCHANG DATA (Aaj {t_ctx['full_en_date']} ke hisab se exact tareekh + din aur tithi kitne baje se kitne baje tak lag rahi hai, 2-3 line me saaf batao):\n{pdata}"
 
-    sys_prompt = f"{CUSTOM_RULES}\n\nContext: Date={t_ctx['date']} ({t_ctx['full_en_date']}), Day={t_ctx['day']}, Time={t_ctx['time']}, DefaultCity={DEFAULT_CITY}, {DEFAULT_STATE}. Poora jawab देवनागरी हिंदी me aur streeling bhasha me likho."
+    sys_prompt = f"{CUSTOM_RULES}\n\nContext: Creator={CREATOR_NAME} (कृष्णा वर्मा जी), Date={t_ctx['date']} ({t_ctx['full_en_date']}), Day={t_ctx['day']}, Time={t_ctx['time']}, DefaultCity={DEFAULT_CITY}, {DEFAULT_STATE}. Poora jawab देवनागरी हिंदी me likho. Apne liye streeling aur user ke liye gender-neutral bhasha hi use karo."
     msgs = [{"role": "system", "content": sys_prompt}] + chat_history[-4:] + [{"role": "user", "content": user_message + extra_ctx}]
     max_tok = 900 if is_long else 260
 
@@ -223,7 +228,7 @@ def ask_ai(user_message: str) -> str:
                 raw = msg.content or ""
 
             CACHED_MODEL = model_name
-            reply = clean_for_voice(raw or "माफ़ करना भाई, मैं समझ नहीं पाई।")
+            reply = clean_for_voice(raw or "माफ़ कीजिए, मुझे इसकी जानकारी नहीं है।")
             chat_history.extend([{"role": "user", "content": user_message}, {"role": "assistant", "content": reply}])
             if len(chat_history) > 6:
                 del chat_history[:-6]
@@ -234,7 +239,7 @@ def ask_ai(user_message: str) -> str:
             if any(k in last_err.lower() for k in ("404", "model_not_found", "decommissioned", "tool", "does not support")):
                 continue
             return f"सर्वर एरर आया है भाई: {last_err}"
-    return "सर्वर अभी व्यस्त है भाई, थोड़ा रुक कर पूछो।"
+    return "सर्वर अभी व्यस्त है, थोड़ा रुक कर पूछिए।"
 
 async def _edge_tts(text: str, path: str):
     is_mantra = any(w in text.lower() for w in ("ॐ", "स्वाहा", "नमः", "गायत्री", "मंत्र", "श्लोक", "चालीसा", "आरती", "gayatri", "mantra", "swaha", "namah"))
@@ -265,7 +270,7 @@ def extract_query():
 @app.route("/", methods=["GET"])
 def home():
     t = get_hindi_time_context()
-    return jsonify({"status": "online", "assistant": ASSISTANT_NAME, "voice": VOICE_NAME, "default_city": DEFAULT_CITY, "time_hindi": t["time"], "date_hindi": t["date"]})
+    return jsonify({"status": "online", "assistant": ASSISTANT_NAME, "creator": CREATOR_NAME, "voice": VOICE_NAME, "default_city": DEFAULT_CITY, "time_hindi": t["time"], "date_hindi": t["date"]})
 
 @app.route("/chat", methods=["GET", "POST"])
 def chat():
