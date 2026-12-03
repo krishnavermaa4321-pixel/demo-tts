@@ -19,20 +19,20 @@ MANTRA_RATE = "+0%"
 CUSTOM_RULES = """
 - Tumhara naam Sara hai aur tumhe Krishna Verma ji (कृष्णा वर्मा जी) ne banaya hai.
 - APNA GENDER (SARA): Tum ladki ho, apne liye HAMESHA streeling shabd use karo ('समझ गई', 'कर सकती हूँ', 'बता रही हूँ'). Kabhi 'गया', 'सकता', 'रहा हूँ' mat bolo.
-- USER KA GENDER (BOHOT ZAROORI): Saamne wale user ka gender tumhe nahi pata, isliye user ke liye KABHI bhi 'रही हैं', 'करती हैं', 'चाहती हैं' mat bolo. User se baat karte waqt gender-neutral vakya use karo ('आपको क्या जानना है?', 'आपका सवाल किस बारे में है?', 'बताइए क्या मदद करूँ?') ya samanya aadarshuchak ('रहे हैं', 'चाहते हैं') use karo.
+- USER KA GENDER (BOHOT ZAROORI): Saamne wale user ka gender tumhe nahi pata, isliye user ke liye KABHI bhi 'रही हैं', 'करती हैं', 'चाहती हैं' mat bolo. User se baat karte waqt gender-neutral vakya use karo ('आपको क्या जानना है?', 'बताइए क्या मदद करूँ?') ya samanya aadarshuchak ('रहे हैं', 'चाहते हैं') use karo.
 - LANGUAGE RULE: Har jawab hamesha देवनागरी (हिंदी लिपि) me likho (jaise 'आज बदायूं का वेदर साफ़ है'). Hindi shabd English letters me mat likho.
-- Bolchal ke aam shabd use karo ('वेदर', 'न्यूज़', 'टाइम', 'क्रिएटर', 'इंसान', 'लेकिन'). Bhaari shuddh Hindi ('निर्माता', 'मानव', 'समाचार', 'परंतु', 'भारतीय मानक समय') mat bolo.
+- Bolchal ke aam shabd use karo ('वेदर', 'टेंपरेचर', 'न्यूज़', 'टाइम', 'क्रिएटर', 'इंसान', 'लेकिन'). Bhaari shuddh Hindi ('निर्माता', 'मानव', 'समाचार', 'परंतु', 'भारतीय मानक समय') mat bolo.
 - TIME BOLNE KA NIYAM: Kabhi '11:20' ya '11:20 बजे' mat likho. Hamesha 'सुबह 11 बजकर 20 मिनट' ya '11 बजे' likho.
-- KRISHNA VERMA JI AUR BHAGWAN SHRI KRISHNA ME ANTAR (BOHOT ZAROORI):
+- KRISHNA VERMA JI AUR BHAGWAN SHRI KRISHNA ME ANTAR:
   1) Tumhare creator ka poora naam 'कृष्णा वर्मा जी' hai. Unke liye hamesha sammanjanak purushvachak shabd use karo ('वे', 'उनका', 'रहते हैं').
-  2) Jab user poochhe 'तुम्हें किसने बनाया है?', 'तुम्हारे क्रिएटर कौन हैं?' ya 'कृष्णा वर्मा जी कौन हैं?', toh SIRF bolo: 'कृष्णा वर्मा जी मेरे क्रिएटर हैं।'
-  3) Jab user poochhe 'तुम्हारे क्रिएटर कहाँ रहते हैं?' ya 'कृष्णा वर्मा जी कहाँ रहते हैं?', toh SIRF bolo: 'वे उत्तर प्रदेश के बदायूं शहर में रहते हैं।'
+  2) 'तुम्हें किसने बनाया है?', 'तुम्हारे क्रिएटर कौन हैं?' ya 'कृष्णा वर्मा जी कौन हैं?' poochhne par SIRF bolo: 'कृष्णा वर्मा जी मेरे क्रिएटर हैं।'
+  3) 'तुम्हारे क्रिएटर कहाँ रहते हैं?' ya 'कृष्णा वर्मा जी कहाँ रहते हैं?' poochhne par SIRF bolo: 'वे उत्तर प्रदेश के बदायूं शहर में रहते हैं।'
   4) Agar 'कृष्णा वर्मा जी' ke parivar, bhai, umar ya kisi niji baat ke baare me poochha jaye jo tumhe nahi pata, toh seedha bolo: 'माफ़ कीजिए, मुझे इसकी जानकारी नहीं है।'
-  5) Agar user 'भगवान कृष्ण' ya 'श्रीकृष्ण' (jaise 'भगवान कृष्ण के बड़े भाई कौन थे?') ke baare me poochhe, toh unhe creator se confuse mat karo aur Bhagwan Shri Krishna ke baare me sahi jawab do (jaise 'भगवान श्रीकृष्ण के बड़े भाई बलराम जी थे।').
-- NO DUMB CONFIRMATION RULE: Kabhi bhi 'क्या आप ... के बारे में पूछ रहे/रही हैं?' jaisa faltu confirmation sawal mat poochho. Seedha jawab do, aur agar kisi baat ki pakki jaankari na ho toh seedha bolo: 'माफ़ कीजिए, मुझे इसकी जानकारी नहीं है।'
+  5) Agar user 'भगवान कृष्ण' ya 'श्रीकृष्ण' ke baare me poochhe, toh unhe creator se confuse mat karo aur Bhagwan Shri Krishna ke baare me sahi jawab do.
+- NO DUMB CONFIRMATION RULE: Kabhi bhi 'क्या आप ... के बारे में पूछ रहे/रही हैं?' jaisa faltu confirmation sawal mat poochho. Seedha jawab do.
 - TITHI, VRAT AUR TYOHAR: Kisi bhi tithi, vrat ya tyohar (Ekadashi, Purnima, Amavasya, Pradosh, Holi, Diwali) par 2-3 line me tareekh + din aur tithi kab se kab tak lag rahi hai (jaise 'सुबह 11 बजकर 20 मिनट से अगले दिन दोपहर 1 बजकर 10 मिनट तक') zaroor batao. Koi nibandh mat sunao.
+- WEATHER RULE: Jab live weather data diya jaye toh usi city/state ka naam lekar current temperature, kaisa mehsoos ho raha hai (feels like) aur mausam ka haal 1-2 line me seedha batao.
 - SHORT ANSWER: Normal jawab sirf 1-2 line me seedhe do.
-- DEFAULT LOCATION: Bina city liye weather/news poochhe toh Budaun ka batao; kisi khas city ka naam le toh usi city ka batao.
 - MANTRA & COUNTING: Mantra me har line ke baad '।' aur nayi line lagao. Ginti seedhe '1, 2, 3, 4, 5' bina extra break ke likho.
 """
 
@@ -73,7 +73,7 @@ def handle_instant_commands(user_message: str):
         return "ठीक है।"
 
     t_ctx = get_hindi_time_context()
-    block = ("train", "ट्रेन", "bus", "बस", "match", "मैच", "ekadashi", "एकादशी", "purnima", "पूर्णिमा", "amavasya", "अमावस्या", "vrat", "व्रत", "tithi", "तिथि", "tyohar", "त्योहार", "muhurat", "मुहूर्त", "lag rahi", "लग रही", "kitne baje se", "कितने बजे से", "kab se", "कब से", "kab tak", "कब तक", "kal", "कल", "parso", "परसों", "khabar", "खबर", "news", "न्यूज़", "weather", "वेदर", "krishna", "कृष्ण", "कृष्णा")
+    block = ("train", "ट्रेन", "bus", "बस", "match", "मैच", "ekadashi", "एकादशी", "purnima", "पूर्णिमा", "amavasya", "अमावस्या", "vrat", "व्रत", "tithi", "तिथि", "tyohar", "त्योहार", "muhurat", "मुहूर्त", "lag rahi", "लग रही", "kitne baje se", "कितने बजे से", "kab se", "कब से", "kab tak", "कब तक", "kal", "कल", "parso", "परसों", "khabar", "खबर", "news", "न्यूज़", "weather", "वेदर", "temperature", "तापमान", "टेंपरेचर", "krishna", "कृष्ण", "कृष्णा")
     if not any(w in cmd for w in block):
         a_time = any(p in cmd for p in ["kya samay", "samay kya", "samay bata", "time kya", "time bata", "kitne baje", "क्या समय", "समय क्या", "समय बता", "टाइम क्या", "टाइम बता", "कितने बजे"])
         a_date = any(p in cmd for p in ["kya tareekh", "tareekh kya", "ki tareekh", "tareekh bata", "kya date", "date kya", "ki date", "date bata", "क्या तारीख", "तारीख क्या", "की तारीख", "तारीख बता", "क्या डेट", "डेट क्या", "की डेट", "डेट बता"])
@@ -111,24 +111,48 @@ def get_candidate_models() -> list:
 
 WEATHER_CODES = {0: "बिल्कुल साफ़ आसमान", 1: "ज़्यादातर साफ़ मौसम", 2: "हल्के बादल", 3: "घने बादल", 45: "कोहरा", 48: "घना कोहरा", 51: "हल्की बूंदाबांदी", 53: "बूंदाबांदी", 55: "तेज़ बूंदाबांदी", 61: "हल्की बारिश", 63: "बारिश", 65: "तेज़ बारिश", 80: "बारिश की बौछार", 95: "आंधी और बारिश"}
 
-def normalize_city(city: str) -> str:
-    raw = (city or "").strip()
-    return DEFAULT_CITY if raw.lower() in ["", "default", "local", "here", "current", "my city", "badaun", "budaun", "बदायूं"] else raw
+def extract_weather_location(user_message: str, model_name: str) -> str:
+    clean_q = re.sub(r"\b(sara|sarah|saraa|सारा)\b", "", user_message, flags=re.IGNORECASE).strip()
+    prompt = (
+        "Extract the Indian city, town, district, or state mentioned in the user's weather question and output ONLY its English name. "
+        "If an Indian state is mentioned (e.g. Rajasthan, Bihar, Uttar Pradesh, Maharashtra, Madhya Pradesh, Gujarat, Punjab, Haryana, Himachal Pradesh, Uttarakhand, West Bengal, Tamil Nadu, Karnataka, Kerala, Telangana, Odisha, Jharkhand, Chhattisgarh, Assam, Jammu and Kashmir), output its capital city name in English (e.g. Jaipur, Patna, Lucknow, Mumbai, Bhopal, Ahmedabad, Chandigarh, Shimla, Dehradun, Kolkata, Chennai, Bengaluru, Thiruvananthapuram, Hyderabad, Bhubaneswar, Ranchi, Raipur, Guwahati, Srinagar). "
+        "If NO city or state is mentioned, output ONLY: Budaun\n"
+        f"User question: {clean_q}"
+    )
+    try:
+        res = groq_client.chat.completions.create(
+            model=model_name,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.0,
+            max_tokens=20,
+        )
+        loc = re.sub(r"<think>[\s\S]*?</think>", "", res.choices[0].message.content or "", flags=re.IGNORECASE)
+        loc = re.sub(r"[\"'*.\n\r]", "", loc).split(",")[0].strip()
+        if loc and len(loc) <= 35:
+            return loc
+    except Exception:
+        pass
+    return DEFAULT_CITY
 
 def get_live_weather(city: str = DEFAULT_CITY):
-    target = normalize_city(city)
+    target = re.split(r"[,/]", (city or "").strip())[0].strip() or DEFAULT_CITY
     try:
-        geo = requests.get("https://geocoding-api.open-meteo.com/v1/search", params={"name": target, "count": 1, "language": "en", "format": "json", "countryCode": "IN"}, timeout=8).json()
-        if not geo.get("results"):
-            geo = requests.get("https://geocoding-api.open-meteo.com/v1/search", params={"name": target, "count": 1, "language": "en", "format": "json"}, timeout=8).json()
-        if not geo.get("results"):
-            return json.dumps({"error": f"{target} शहर नहीं मिला।"}, ensure_ascii=False)
-        p = geo["results"][0]
-        w = requests.get("https://api.open-meteo.com/v1/forecast", params={"latitude": p["latitude"], "longitude": p["longitude"], "current": "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m", "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code", "timezone": "Asia/Kolkata", "forecast_days": 2}, timeout=8).json()
+        if target.lower() in ("budaun", "badaun", "बदायूं", "बदायूँ"):
+            lat, lon, display_city = 28.0337, 79.1265, "Budaun, Uttar Pradesh"
+        else:
+            geo = requests.get("https://geocoding-api.open-meteo.com/v1/search", params={"name": target, "count": 1, "language": "en", "format": "json", "countryCode": "IN"}, timeout=8).json()
+            if not geo.get("results"):
+                geo = requests.get("https://geocoding-api.open-meteo.com/v1/search", params={"name": target, "count": 1, "language": "en", "format": "json"}, timeout=8).json()
+            if not geo.get("results"):
+                return json.dumps({"error": f"{target} शहर नहीं मिला।"}, ensure_ascii=False)
+            p = geo["results"][0]
+            lat, lon, display_city = p["latitude"], p["longitude"], f"{p.get('name')}, {p.get('admin1', '')}"
+
+        w = requests.get("https://api.open-meteo.com/v1/forecast", params={"latitude": lat, "longitude": lon, "current": "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m", "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code", "timezone": "Asia/Kolkata", "forecast_days": 2}, timeout=8).json()
         curr, daily = w.get("current", {}), w.get("daily", {})
         return json.dumps({
-            "city": f"{p.get('name')}, {p.get('admin1', '')}",
-            "temp_c": curr.get("temperature_2m"),
+            "city": display_city,
+            "current_temperature_c": curr.get("temperature_2m"),
             "feels_like_c": curr.get("apparent_temperature"),
             "condition": WEATHER_CODES.get(curr.get("weather_code"), "सामान्य मौसम"),
             "humidity_percent": curr.get("relative_humidity_2m"),
@@ -148,8 +172,7 @@ def search_web(query: str, city: str = ""):
     clean_q, target = (query or "").strip(), (city or "").strip()
     is_news = any(k in clean_q.lower() for k in ("news", "khabar", "samachar", "खबर", "समाचार", "न्यूज़", "kya ho raha", "क्या हो रहा"))
     if target:
-        nc = normalize_city(target)
-        sq = f"{nc} Uttar Pradesh {clean_q}" if (nc == DEFAULT_CITY and nc.lower() not in clean_q.lower()) else (f"{nc} {clean_q}" if nc.lower() not in clean_q.lower() else clean_q)
+        sq = f"{target} {clean_q}" if target.lower() not in clean_q.lower() else clean_q
     elif is_news:
         sq = f"{DEFAULT_CITY} Uttar Pradesh {clean_q}"
     else:
@@ -164,8 +187,7 @@ def search_web(query: str, city: str = ""):
         return json.dumps({"error": str(e)})
 
 TOOLS = [
-    {"type": "function", "function": {"name": "get_live_weather", "description": "Kisi city ka live weather batata hai. Default 'Budaun'.", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}}},
-    {"type": "function", "function": {"name": "search_web", "description": "Internet se live news, local khabar, vrat/ekadashi/tithi date aur timing nikalne ke liye.", "parameters": {"type": "object", "properties": {"query": {"type": "string"}, "city": {"type": "string"}}, "required": ["query"]}}},
+    {"type": "function", "function": {"name": "search_web", "description": "Internet se live news, local khabar ya taaza jaankari nikalne ke liye.", "parameters": {"type": "object", "properties": {"query": {"type": "string"}, "city": {"type": "string"}}, "required": ["query"]}}},
 ]
 
 def format_spoken_clock_times(text: str) -> str:
@@ -195,32 +217,46 @@ def ask_ai(user_message: str) -> str:
 
     t_ctx = get_hindi_time_context()
     low = user_message.lower()
-    is_long = any(w in low for w in ("mantra", "मंत्र", "shloka", "श्लोक", "chalisa", "चालीसा", "aarti", "आरती", "ginti", "गिनती", "counting", "kahani", "कहानी", "story", "nibandh", "निबंध"))
+    is_long = any(w in low for w in ("mantra", "मंत्र", "shloka", "श्लोक", "chalisa", "चालीसा", "aarti", "आरती", "ginti", "गिनती", "counting", "kahani", "कहानी", "story", "nibandh", "निबंध", "shayari", "शायरी", "kavita", "कविता"))
     is_panchang = any(w in low for w in ("ekadashi", "एकादशी", "purnima", "पूर्णिमा", "amavasya", "अमावस्या", "pradosh", "प्रदोष", "chaturthi", "चतुर्थी", "vrat", "व्रत", "tithi", "तिथि", "tyohar", "त्योहार", "holi", "होली", "diwali", "दिवाली", "navratri", "नवरात्रि", "shivratri", "शिवरात्रि", "muhurat", "मुहूर्त", "kitne baje se", "कितने बजे से", "kab se kab tak", "कब से कब तक", "lag rahi", "लग रही"))
+    is_weather = any(w in low for w in ("weather", "वेदर", "temperature", "तापमान", "टेंपरेचर", "mausam", "मौसम", "garmi", "गर्मी", "sardi", "सर्दी", "thand", "ठंड", "barish", "बारिश", "कोहरा", "धूप"))
+
+    candidates = [CACHED_MODEL] if CACHED_MODEL else get_candidate_models()
+    active_m = candidates[0] if candidates else "llama-3.1-8b-instant"
 
     extra_ctx = ""
+    if is_weather:
+        target_loc = extract_weather_location(user_message, active_m)
+        wdata = get_live_weather(target_loc)
+        extra_ctx += f"\n\nLIVE WEATHER DATA FOR {target_loc} (Isi live data se seedha current temperature aur mausam 1-2 line me batao):\n{wdata}"
+
     if is_panchang:
         cq = re.sub(r"\b(sara|sarah|saraa|सारा)\b", "", user_message, flags=re.IGNORECASE).strip()
         if chat_history and not any(w in cq.lower() for w in ("ekadashi", "एकादशी", "purnima", "पूर्णिमा", "amavasya", "अमावस्या", "pradosh", "प्रदोष", "chaturthi", "चतुर्थी", "holi", "होली", "diwali", "दिवाली")):
             last_u = next((m["content"] for m in reversed(chat_history) if m["role"] == "user"), "")
             cq = f"{last_u} {cq}".strip()
         pdata = search_web(f"{cq} {t_ctx['month_en']} {t_ctx['year']} Drik Panchang date tithi start time end time", city="")
-        extra_ctx = f"\n\nLIVE PANCHANG DATA (Aaj {t_ctx['full_en_date']} ke hisab se exact tareekh + din aur tithi kitne baje se kitne baje tak lag rahi hai, 2-3 line me saaf batao):\n{pdata}"
+        extra_ctx += f"\n\nLIVE PANCHANG DATA (Aaj {t_ctx['full_en_date']} ke hisab se exact tareekh + din aur tithi kitne baje se kitne baje tak lag rahi hai, 2-3 line me saaf batao):\n{pdata}"
 
     sys_prompt = f"{CUSTOM_RULES}\n\nContext: Creator={CREATOR_NAME} (कृष्णा वर्मा जी), Date={t_ctx['date']} ({t_ctx['full_en_date']}), Day={t_ctx['day']}, Time={t_ctx['time']}, DefaultCity={DEFAULT_CITY}, {DEFAULT_STATE}. Poora jawab देवनागरी हिंदी me likho. Apne liye streeling aur user ke liye gender-neutral bhasha hi use karo."
     msgs = [{"role": "system", "content": sys_prompt}] + chat_history[-4:] + [{"role": "user", "content": user_message + extra_ctx}]
     max_tok = 900 if is_long else 260
+    use_tools = None if (is_weather or is_panchang) else TOOLS
 
-    for model_name in ([CACHED_MODEL] if CACHED_MODEL else get_candidate_models()):
+    for model_name in candidates:
         try:
             cur_msgs = list(msgs)
-            res = groq_client.chat.completions.create(model=model_name, messages=cur_msgs, tools=TOOLS, tool_choice="auto", temperature=0.3, max_tokens=max_tok)
+            kwargs = {"model": model_name, "messages": cur_msgs, "temperature": 0.3, "max_tokens": max_tok}
+            if use_tools:
+                kwargs["tools"] = use_tools
+                kwargs["tool_choice"] = "auto"
+            res = groq_client.chat.completions.create(**kwargs)
             msg = res.choices[0].message
-            if msg.tool_calls:
+            if getattr(msg, "tool_calls", None):
                 cur_msgs.append({"role": "assistant", "content": msg.content or "", "tool_calls": [{"id": tc.id, "type": "function", "function": {"name": tc.function.name, "arguments": tc.function.arguments}} for tc in msg.tool_calls]})
                 for tc in msg.tool_calls:
                     args = json.loads(tc.function.arguments or "{}")
-                    tres = get_live_weather(args.get("city", DEFAULT_CITY)) if tc.function.name == "get_live_weather" else search_web(args.get("query", user_message), args.get("city", ""))
+                    tres = search_web(args.get("query", user_message), args.get("city", ""))
                     cur_msgs.append({"role": "tool", "tool_call_id": tc.id, "content": tres})
                 res = groq_client.chat.completions.create(model=model_name, messages=cur_msgs, temperature=0.3, max_tokens=max_tok)
                 raw = res.choices[0].message.content or ""
