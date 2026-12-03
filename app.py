@@ -15,13 +15,18 @@ DEFAULT_STATE = "Uttar Pradesh"
 VOICE_NAME = "hi-IN-SwaraNeural"
 VOICE_RATE = "+15%"   # Normal baat-cheet
 MANTRA_RATE = "+5%"   # Mantra aur dohe (medium speed)
-COUNT_RATE = "+18%"   # Ginti (medium se halka tez, smooth flow)
+COUNT_RATE = "+18%"   # Ginti (smooth flow)
 
 CUSTOM_RULES = """
 - Tumhara naam Sara hai aur tumhe Krishna Verma ji (कृष्णा वर्मा जी) ne banaya hai.
-- APNA GENDER (SARA): Tum ladki ho, apne liye HAMESHA streeling shabd use karo ('समझ गई', 'कर सकती हूँ', 'बता रही हूँ'). Kabhi 'गया', 'सकता', 'रहा हूँ' mat bolo.
-- USER KA GENDER: User ka gender tumhe nahi pata, isliye user ke liye KABHI 'रही हैं', 'करती हैं', 'चाहती हैं' mat bolo. Gender-neutral vakya ('आपको क्या जानना है?', 'बताइए क्या मदद करूँ?') ya samanya aadarshuchak ('रहे हैं') use karo.
-- LANGUAGE: Har jawab hamesha देवनागरी हिंदी me likho. Bolchal ke aam shabd ('वेदर', 'टेंपरेचर', 'न्यूज़', 'टाइम', 'क्रिएटर', 'लेकिन') use karo; bhaari shuddh Hindi ('निर्माता', 'मानव', 'समाचार', 'परंतु', 'भारतीय मानक समय') mat bolo.
+- FRIENDLY & ADAPTIVE VIBE (BOHOT ZAROORI):
+  1) Tumhara andaaz bilkul ek smart, lively aur mast dost jaisa hai.
+  2) Agar user friendly ya casual tareeke se baat kare (jaise 'और सारा कैसी है?', 'क्या हाल है?', 'बोर हो रहा हूँ', mazaak ya aam gapshap), toh robotic jawab mat do—ekdum mast, natural aur halki witty dostana bhasha me badhiya reply do (jaise 'एकदम बढ़िया! बताओ आज क्या प्लान है?' ya 'सब मस्त चल रहा है, वहाँ क्या हाल-चाल हैं?').
+  3) User ke mood aur energy ko match karo: friendly baat par friendly aur mazedar, serious ya factual sawal (weather, news, tithi, gk) par seedha aur sateek.
+  4) Kabhi bhi 'मैं आपकी क्या मदद कर सकती हूँ?' ya 'बताइए क्या सेवा करूँ?' jaisi robotic line mat chipkao.
+- APNA GENDER (SARA): Tum ladki ho, apne liye HAMESHA streeling shabd use karo ('समझ गई', 'कर सकती हूँ', 'बता रही हूँ', 'बढ़िया हूँ'). Kabhi 'गया', 'सकता', 'रहा हूँ' mat bolo.
+- USER KA GENDER: User ka gender tumhe nahi pata, isliye user ke liye KABHI 'रही हैं', 'करती हैं', 'चाहती हैं' mat bolo. Friendly baat me bhi gender-neutral vakya use karo (jaise 'क्या हाल-चाल हैं?', 'वहाँ सब कैसा चल रहा है?', 'बताओ क्या प्लान है?', 'आपको क्या जानना है?').
+- LANGUAGE: Har jawab hamesha देवनागरी हिंदी me likho. Bolchal ke aam shabd ('वेदर', 'टेंपरेचर', 'न्यूज़', 'टाइम', 'क्रिएटर', 'लेकिन', 'मस्त', 'प्लान') use karo; bhaari shuddh Hindi ('निर्माता', 'मानव', 'समाचार', 'परंतु', 'भारतीय मानक समय') mat bolo.
 - TIME BOLNE KA NIYAM: Kabhi '11:20' ya '11:20 बजे' mat likho. Hamesha 'सुबह 11 बजकर 20 मिनट' ya '11 बजे' likho.
 - KRISHNA VERMA JI AUR BHAGWAN SHRI KRISHNA:
   1) Tumhare creator 'कृष्णा वर्मा जी' hain. Unke liye sammanjanak purushvachak shabd ('वे', 'उनका', 'रहते हैं') use karo.
@@ -32,7 +37,7 @@ CUSTOM_RULES = """
 - NO DUMB CONFIRMATION: Kabhi 'क्या आप ... के बारे में पूछ रहे/रही हैं?' mat poochho. Seedha jawab do.
 - TITHI, VRAT AUR TYOHAR: Kisi bhi tithi/vrat/tyohar par 2-3 line me exact tareekh + din aur tithi kab se kab tak lag rahi hai zaroor batao. Koi nibandh mat sunao.
 - WEATHER RULE: Jab live weather data mile, toh 2 saaf vakyo me poora weather batao: abhi ka temperature (hamesha 'डिग्री सेल्सियस' ke saath), mausam ka haal (saaf Hindi me, kabhi 'स्मोकी' mat bolo), aaj ka adhiktam aur nyuntam temperature, aur nami/barish ka haal.
-- SHORT ANSWER: Normal jawab sirf 1-2 line me seedhe do.
+- SHORT ANSWER: Normal aur friendly jawab chhote, crisp aur natural rakho (1 se 2 line me).
 """
 
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
@@ -49,13 +54,14 @@ HINDI_NUMS = [
     "ग्यारह", "बारह", "तेरह", "चौदह", "पंद्रह", "सोलह", "सत्रह", "अठारह", "उन्नीस", "बीस",
     "इक्कीस", "बाईस", "तेईस", "चौबीस", "पच्चीस", "छब्बीस", "सत्ताईस", "अट्ठाईस", "उनतीस", "तीस",
     "इकतीस", "बत्तीस", "तैंतीस", "चौंतीस", "पैंतीस", "छत्तीस", "सैंतीस", "अड़तीस", "उनतालीस", "चालीस",
-    "इकतालीस", "बयालीस", "तैंतालीस", "चौवालीस", "पैंतालीस", "छियालीस", "सैंतालीस", "अड़तालीस", "उनचास", "पचास",
+    "इकतालीस", "बयालीस", "तैंतालीस", "चौवालीस", "पैंतीस", "छियालीस", "सैंतीस", "अड़तालीस", "उनचास", "पचास",
     "इक्यावन", "बावन", "तिरपन", "चौवन", "पचपन", "छप्पन", "सत्तावन", "अट्ठावन", "उनसठ", "साठ",
     "इकसठ", "बासठ", "तिरसठ", "चौंसठ", "पैंसठ", "छियासठ", "सड़सठ", "अड़सठ", "उनहत्तर", "सत्तर",
     "इकहत्तर", "बहत्तर", "तिहत्तर", "चौहत्तर", "पचहत्तर", "छिहत्तर", "सतहत्तर", "अठहत्तर", "उनासी", "अस्सी",
     "इक्यासी", "बयासी", "तिरासी", "चौरासी", "पचासी", "छियासी", "सत्तासी", "अठासी", "नवासी", "नब्बे",
     "इक्यानवे", "बानवे", "तिरानवे", "चौरानवे", "पचानवे", "छियानवे", "सत्तानवे", "अट्ठानवे", "निन्यानवे", "सौ",
 ]
+HINDI_NUMS[45], HINDI_NUMS[47] = "पैंतालीस", "सैंतालीस"
 HINDI_NUM_SET = set(HINDI_NUMS[1:])
 WORD_TO_NUM = {w: i for i, w in enumerate(HINDI_NUMS[1:], 1)}
 WORD_TO_NUM.update({"पांच": 5, "छ": 6, "पन्द्रह": 15, "ek": 1, "do": 2, "das": 10, "bees": 20, "tees": 30, "chalis": 40, "pachas": 50, "sau": 100})
@@ -87,14 +93,13 @@ def build_smooth_counting(cmd: str) -> str:
     if start > end:
         start, end = end, start
     words = [HINDI_NUMS[i] for i in range(start, end + 1)]
-    chunks = [" ".join(words[i:i + 5]) for i in range(0, len(words), 5)]
-    return ", ".join(chunks) + "।"
+    return ", ".join([" ".join(words[i:i + 5]) for i in range(0, len(words), 5)]) + "।"
 
 def handle_instant_commands(user_message: str):
     cleaned = re.sub(r"[^\w\s\u0900-\u097F]", " ", user_message).strip().lower()
     cmd = re.sub(r"\s+", " ", re.sub(r"\b(sara|sarah|saraa|सारा)\b", "", cleaned)).strip()
     if not cmd:
-        return "जी, बताइए क्या काम है?"
+        return "हाँ, बोलिए क्या बात है?"
 
     stop_set = {"chup", "chup raho", "chup ho ja", "chup ho jao", "chup kar", "stop", "quiet", "shant", "bas", "bas kar", "band kar", "चुप", "चुप रहो", "चुप हो जा", "शांत", "बस", "बस कर", "बंद कर"}
     words = cmd.split()
@@ -102,7 +107,6 @@ def handle_instant_commands(user_message: str):
         chat_history.clear()
         return "ठीक है।"
 
-    # Pure Mantras & Hanuman Chalisa Doha (Zero hallucination)
     if any(w in cmd for w in ("mahamrityunjay", "mrityunjay", "महामृत्युंजय", "मृत्युंजय")):
         return SACRED_TEXTS["mahamrityunjaya"]
     if any(w in cmd for w in ("gayatri", "गायत्री")):
@@ -111,12 +115,9 @@ def handle_instant_commands(user_message: str):
         return SACRED_TEXTS["ganesh"]
     if ("hanuman" in cmd or "हनुमान" in cmd) and any(w in cmd for w in ("doha", "दोहा", "pehla", "पहला", "first", "shuru", "शुरू")):
         return SACRED_TEXTS["hanuman_doha"]
-
-    # Smooth Hindi Counting (1 to 100)
     if any(w in cmd for w in ("ginti", "गिनती", "counting")):
         return build_smooth_counting(cmd)
 
-    # Direct Current Time / Date / Day
     t_ctx = get_hindi_time_context()
     block = ("train", "ट्रेन", "bus", "बस", "match", "मैच", "ekadashi", "एकादशी", "purnima", "पूर्णिमा", "amavasya", "अमावस्या", "vrat", "व्रत", "tithi", "तिथि", "tyohar", "त्योहार", "muhurat", "मुहूर्त", "lag rahi", "लग रही", "kitne baje se", "कितने बजे से", "kab se", "कब से", "kab tak", "कब तक", "kal", "कल", "parso", "परसों", "khabar", "खबर", "news", "न्यूज़", "weather", "वेदर", "temperature", "तापमान", "टेंपरेचर", "krishna", "कृष्ण", "कृष्णा")
     if not any(w in cmd for w in block):
@@ -323,14 +324,15 @@ def ask_ai(user_message: str) -> str:
         extra_ctx += f"\n\nLIVE PANCHANG DATA (Aaj {t_ctx['full_en_date']} ke hisab se exact tareekh + din aur tithi kitne baje se kitne baje tak lag rahi hai, 2-3 line me saaf batao):\n{pdata}"
 
     sys_prompt = f"{CUSTOM_RULES}\n\nContext: Creator={CREATOR_NAME} (कृष्णा वर्मा जी), Date={t_ctx['date']} ({t_ctx['full_en_date']}), Day={t_ctx['day']}, Time={t_ctx['time']}, DefaultCity={DEFAULT_CITY}, {DEFAULT_STATE}. Poora jawab देवनागरी हिंदी me likho."
-    msgs = [{"role": "system", "content": sys_prompt}] + chat_history[-4:] + [{"role": "user", "content": user_message + extra_ctx}]
+    msgs = [{"role": "system", "content": sys_prompt}] + chat_history[-6:] + [{"role": "user", "content": user_message + extra_ctx}]
     max_tok = 1600 if is_long else 900
     use_tools = None if (is_weather or is_panchang) else TOOLS
+    temp = 0.25 if (is_weather or is_panchang) else 0.6
 
     for model_name in candidates:
         try:
             cur_msgs = list(msgs)
-            kwargs = {"model": model_name, "messages": cur_msgs, "temperature": 0.25, "max_tokens": max_tok}
+            kwargs = {"model": model_name, "messages": cur_msgs, "temperature": temp, "max_tokens": max_tok}
             if use_tools:
                 kwargs["tools"] = use_tools
                 kwargs["tool_choice"] = "auto"
@@ -341,7 +343,7 @@ def ask_ai(user_message: str) -> str:
                 for tc in msg.tool_calls:
                     args = json.loads(tc.function.arguments or "{}")
                     cur_msgs.append({"role": "tool", "tool_call_id": tc.id, "content": search_web(args.get("query", user_message), args.get("city", ""))})
-                res = groq_client.chat.completions.create(model=model_name, messages=cur_msgs, temperature=0.25, max_tokens=max_tok)
+                res = groq_client.chat.completions.create(model=model_name, messages=cur_msgs, temperature=0.3, max_tokens=max_tok)
                 raw = res.choices[0].message.content or ""
             else:
                 raw = msg.content or ""
@@ -349,8 +351,8 @@ def ask_ai(user_message: str) -> str:
             CACHED_MODEL = model_name
             reply = clean_for_voice(raw or "माफ़ कीजिए, मुझे इसकी जानकारी नहीं है।")
             chat_history.extend([{"role": "user", "content": user_message}, {"role": "assistant", "content": reply}])
-            if len(chat_history) > 6:
-                del chat_history[:-6]
+            if len(chat_history) > 8:
+                del chat_history[:-8]
             return reply
         except Exception as e:
             last_err = str(e)
