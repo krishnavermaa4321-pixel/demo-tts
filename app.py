@@ -5,6 +5,7 @@ import time
 import json
 import uuid
 import asyncio
+import threading
 from datetime import datetime, timezone, timedelta
 import requests
 from flask import Flask, request, jsonify, send_file
@@ -13,44 +14,29 @@ import edge_tts
 from gtts import gTTS
 
 app = Flask(__name__)
-app.json.ensure_ascii = False  # Browser me seedhi Hindi dikhane ke liye
+if hasattr(app, "json") and hasattr(app.json, "ensure_ascii"):
+    app.json.ensure_ascii = False
+else:
+    app.config["JSON_AS_ASCII"] = False
 
 # =====================================================================
-# 1. SARA KE NIYAM AUR VOICE SETTINGS
+# 1. BASIC SETTINGS
 # =====================================================================
 ASSISTANT_NAME = "Sara"
 CREATOR_NAME = "Krishna"
 DEFAULT_CITY = "Budaun"
 DEFAULT_STATE = "Uttar Pradesh"
-
-VOICE_NAME = "hi-IN-SwaraNeural"  # Sabse saaf Indian Female Voice
-VOICE_RATE = "+15%"               # Normal baat-cheet ki crisp speed
-MANTRA_RATE = "+0%"               # Mantra aur ginti ki saaf speed
-
-CUSTOM_RULES = """
-- Tumhara naam Sara hai aur tumhe Krishna ji ne banaya hai.
-- GENDER RULE (BOHOT ZAROORI): Tum ladki ho, isliye apne liye HAMESHA streeling (female) shabd use karo (jaise: 'समझ गई', 'कर सकती हूँ', 'बता रही हूँ'). Kabhi bhi 'गया', 'सकता', 'रहा हूँ' mat bolo.
-- LANGUAGE RULE: Apna har jawab hamesha देवनागरी (हिंदी लिपि) me hi likho (jaise: 'आज बदायूं का वेदर साफ़ है', 'कृष्णा जी मेरे क्रिएटर हैं'). Kabhi bhi Hindi shabd English letters me mat likho.
-- Bolchal ke aam shabd use karo (jaise 'वेदर', 'न्यूज़', 'टाइम', 'क्रिएटर', 'इंसान', 'लेकिन'). Bhaari kitabi shuddh Hindi shabd ('निर्माता', 'मानव', 'समाचार', 'परंतु', 'भारतीय मानक समय') bilkul mat bolo.
-- Jab koi poochhe 'Krishna ji kaun hain?' ya tumhare banane wale ke baare me poochhe, toh sirf bolo: 'कृष्णा जी मेरे क्रिएटर हैं।'
-- SHORT ANSWER RULE (BOHOT ZAROORI):
-  1) Har sawal ka jawab chhota, seedha aur kaam ka do (sirf 1 se 2 line me).
-  2) Jab user kisi vrat, tyohar ya tareekh (jaise Ekadashi, Purnima, Amavasya, Holi, Diwali) ke baare me poochhe, toh SIRF uski exact tareekh, din aur naam 1-2 line me batao. Uske baare me koi nibandh, kahani ya paribhasha BILKUL mat sunao jab tak user khud na kahe.
-  3) Jab tak user khud 'kahani sunao', 'mantra sunao', ya 'ginti sunao' na bole, kabhi lamba jawab mat do.
-- DEFAULT LOCATION RULE:
-  1) Bina city ka naam liye 'weather' ya 'mausam' poochhe toh Budaun ka weather batao.
-  2) Bina city ka naam liye 'aaj ki khabar' ya 'news' poochhe toh Budaun ki local news batao.
-  3) Kisi khas city ka naam le toh sirf USI city ka weather ya news batao.
-- MANTRA & COUNTING RULE: Mantra sunate waqt har line ke baad '।' aur nayi line lagao, aur ginti me har number ke baad comma (1, 2, 3, 4, 5) lagao.
-"""
-# =====================================================================
+VOICE_NAME = "hi-IN-SwaraNeural"
+VOICE_RATE = "+8%"
 
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
 TAVILY_API_KEY = os.environ.get("TAVILY_API_KEY", "").strip()
-groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
+groq_client = Groq(api_key=GROQ_API_KEY, timeout=25.0) if GROQ_API_KEY else None
 
+_state_lock = threading.Lock()
 chat_history = []
 CACHED_MODEL = None
+_model_list_cache = {"ts": 0.0, "models": []}
 
 HINDI_DAYS = ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"]
 HINDI_MONTHS = [
@@ -59,144 +45,81 @@ HINDI_MONTHS = [
 ]
 
 
-def get_hindi_time_context() -> dict:
+def get_live_time_info() -> dict:
     ist = timezone(timedelta(hours=5, minutes=30))
     now = datetime.now(ist)
-
     day_hi = HINDI_DAYS[now.weekday()]
     date_hi = f"{now.day} {HINDI_MONTHS[now.month]} {now.year}"
 
-    hour_24 = now.hour
-    if 5 <= hour_24 < 12:
+    h24 = now.hour
+    if 5 <= h24 < 12:
         pahar = "सुबह"
-    elif 12 <= hour_24 < 16:
+    elif 12 <= h24 < 16:
         pahar = "दोपहर"
-    elif 16 <= hour_24 < 20:
+    elif 16 <= h24 < 20:
         pahar = "शाम"
     else:
         pahar = "रात"
 
-    hour_12 = hour_24 % 12 or 12
-    minute = now.minute
-    if minute == 0:
-        time_hi = f"{pahar} के {hour_12} बजे"
+    h12 = h24 % 12 or 12
+    if now.minute == 0:
+        time_hi = f"{pahar} के {h12} बजे"
     else:
-        time_hi = f"{pahar} {hour_12} बजकर {minute} मिनट"
+        time_hi = f"{pahar} {h12} बजकर {now.minute} मिनट"
 
     return {
-        "time": time_hi,
-        "date": date_hi,
-        "day": day_hi,
-        "month_en": now.strftime("%B"),
-        "year": str(now.year),
-        "full_en_date": now.strftime("%d %B %Y"),
+        "natural": f"आज {day_hi}, {date_hi} है और अभी {time_hi} हैं।",
+        "en_date": now.strftime("%d %B %Y"),
     }
 
 
 # =====================================================================
-# 2. INSTANT PYTHON HANDLERS (CHUP / TIME / DATE / DAY — 100% EXACT)
+# 2. SMART AI MODEL SELECTOR (LLAMA PRIORITY + 10-MIN CACHE)
 # =====================================================================
-def handle_instant_commands(user_message: str):
-    cleaned = re.sub(r"[^\w\s\u0900-\u097F]", " ", user_message).strip().lower()
-    cmd = re.sub(r"\b(sara|sarah|saraa|सारा)\b", "", cleaned).strip()
-    cmd = re.sub(r"\s+", " ", cmd)
-
-    if not cmd:
-        return "जी, बताइए क्या काम है?"
-
-    # 1. CHUP / STOP COMMANDS
-    stop_phrases = {
-        "chup", "chup raho", "chup ho ja", "chup ho jao", "chup kar",
-        "stop", "quiet", "shant", "shant ho ja", "bas", "bas kar", "band kar",
-        "चुप", "चुप रहो", "चुप हो जा", "चुप हो जाओ", "शांत", "बस", "बस कर", "बंद कर",
-    }
-    words = cmd.split()
-    if cmd in stop_phrases or (words and all(w in {"chup", "चुप", "stop", "bas", "बस"} for w in words)):
-        chat_history.clear()
-        return "ठीक है।"
-
-    t_ctx = get_hindi_time_context()
-
-    # 2. DIRECT TIME / DATE / DAY
-    exclude_words = (
-        "train", "ट्रेन", "bus", "बस", "match", "मैच", "ekadashi", "एकादशी",
-        "purnima", "पूर्णिमा", "amavasya", "अमावस्या", "vrat", "व्रत",
-        "kal", "कल", "parso", "परसों", "khabar", "खबर", "news", "न्यूज़", "weather", "वेदर",
-    )
-    if not any(w in cmd for w in exclude_words):
-        asks_time = any(p in cmd for p in [
-            "kya samay", "samay kya", "samay bata", "time kya", "time bata", "kitne baje",
-            "क्या समय", "समय क्या", "समय बता", "टाइम क्या", "टाइम बता", "कितने बजे",
-        ])
-        asks_date = any(p in cmd for p in [
-            "kya tareekh", "tareekh kya", "ki tareekh", "tareekh bata", "kya date", "date kya", "ki date", "date bata",
-            "क्या तारीख", "तारीख क्या", "की तारीख", "तारीख बता", "क्या डेट", "डेट क्या", "की डेट", "डेट बता",
-        ])
-        asks_day = any(p in cmd for p in [
-            "kaun sa din", "kya din", "din kya", "din bata",
-            "कौन सा दिन", "क्या दिन", "दिन क्या", "दिन बता",
-        ])
-
-        if asks_time and not asks_date and not asks_day:
-            if "बजे" in t_ctx["time"]:
-                return f"अभी {t_ctx['time']} हैं।"
-            return f"अभी {t_ctx['time']} हो रहे हैं।"
-
-        if asks_date and asks_day:
-            return f"आज {t_ctx['day']}, {t_ctx['date']} है।"
-
-        if asks_date:
-            return f"आज {t_ctx['date']} है।"
-
-        if asks_day:
-            return f"आज {t_ctx['day']} है।"
-
-    return None
-
-
-# =====================================================================
-# 3. AUTO-DETECT ACTIVE GROQ MODEL (QWEN / THINKING MODELS BLOCKED)
-# =====================================================================
-def get_candidate_models() -> list:
+def get_best_models() -> list:
+    fallback = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
     if not groq_client:
         return []
+
+    now = time.time()
+    with _state_lock:
+        if _model_list_cache["models"] and (now - _model_list_cache["ts"] < 600):
+            return list(_model_list_cache["models"])
+
     try:
         models_resp = groq_client.models.list()
         all_ids = [m.id for m in getattr(models_resp, "data", []) if getattr(m, "id", None)]
-        skip_words = (
+        skip = (
             "whisper", "guard", "tts", "embed", "safeguard", "orpheus",
-            "vision", "compound", "qwq", "qwen", "deepseek", "reasoning", "playai"
+            "vision", "compound", "qwq", "qwen", "deepseek", "playai",
+            "allam", "distil", "canary", "transcribe", "stt", "reasoning",
         )
-        chat_models = [mid for mid in all_ids if not any(w in mid.lower() for w in skip_words)]
-
-        preferred_keywords = [
-            "llama-3.3-70b",
-            "llama-4",
-            "llama-3.1-70b",
-            "llama-3.1-8b",
-            "70b",
-            "llama",
-        ]
+        valid = [m for m in all_ids if not any(s in m.lower() for s in skip)]
+        preferred = ["llama-3.3-70b", "llama-4", "llama-3.1-70b", "llama-3.1-8b", "llama"]
         ordered = []
-        for kw in preferred_keywords:
-            for mid in chat_models:
-                if kw in mid.lower() and mid not in ordered:
-                    ordered.append(mid)
-        for mid in chat_models:
-            if mid not in ordered:
-                ordered.append(mid)
+        for p in preferred:
+            for m in valid:
+                if p in m.lower() and m not in ordered:
+                    ordered.append(m)
+        for m in valid:
+            if m not in ordered:
+                ordered.append(m)
         if ordered:
+            with _state_lock:
+                _model_list_cache["ts"] = now
+                _model_list_cache["models"] = list(ordered)
             return ordered
-    except Exception:
-        pass
-    return ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
+    except Exception as e:
+        print(f"Model list fetch failed: {e}", flush=True)
+
+    return fallback
 
 
 # =====================================================================
-# 4. LIVE WEATHER TOOL (DEFAULT: BUDAUN, YA KOI BHI CITY)
+# 3. LIVE TOOLS (WEATHER + INTERNET SEARCH)
 # =====================================================================
 WEATHER_CODES = {
-    0: "बिल्कुल साफ़ आसमान",
+    0: "साफ़ आसमान",
     1: "ज़्यादातर साफ़ मौसम",
     2: "हल्के बादल",
     3: "घने बादल",
@@ -205,151 +128,149 @@ WEATHER_CODES = {
     51: "हल्की बूंदाबांदी",
     53: "बूंदाबांदी",
     55: "तेज़ बूंदाबांदी",
+    56: "हल्की बर्फीली बूंदाबांदी",
+    57: "तेज़ बर्फीली बूंदाबांदी",
     61: "हल्की बारिश",
     63: "बारिश",
     65: "तेज़ बारिश",
-    71: "हल्की बर्फ़",
-    80: "बारिश की बौछार",
-    81: "तेज़ बारिश की बौछार",
+    66: "हल्की बर्फीली बारिश",
+    67: "तेज़ बर्फीली बारिश",
+    71: "हल्की बर्फ़बारी",
+    73: "बर्फ़बारी",
+    75: "तेज़ बर्फ़बारी",
+    77: "हल्के बर्फ़ के कण",
+    80: "हल्की बारिश की बौछार",
+    81: "बारिश की बौछार",
+    82: "तेज़ बारिश की बौछार",
+    85: "बर्फ़ की बौछार",
+    86: "तेज़ बर्फ़ की बौछार",
     95: "आंधी और बिजली के साथ बारिश",
+    96: "ओले और आंधी के साथ बारिश",
+    99: "तेज़ ओलावृष्टि और आंधी",
 }
 
 
-def normalize_city(city: str) -> str:
-    raw = (city or "").strip()
-    low = raw.lower()
-    if low in ["", "default", "local", "here", "current", "current location", "my city", "badaun", "budaun", "बदायूं"]:
-        return DEFAULT_CITY
-    return raw
-
-
-def get_live_weather(city: str = DEFAULT_CITY):
-    target_city = normalize_city(city)
+def get_live_weather(city: str = DEFAULT_CITY) -> str:
+    target = (city or DEFAULT_CITY).strip()
+    if target.lower() in {"", "default", "local", "here", "my city", "current", "current location", "badaun", "budaun", "बदायूं"}:
+        target = DEFAULT_CITY
     try:
         geo_url = "https://geocoding-api.open-meteo.com/v1/search"
         geo_res = requests.get(
             geo_url,
-            params={"name": target_city, "count": 1, "language": "en", "format": "json", "countryCode": "IN"},
+            params={"name": target, "count": 1, "language": "en", "format": "json", "countryCode": "IN"},
             timeout=8,
-        ).json()
+        )
+        geo_data = geo_res.json() if geo_res.ok else {}
 
-        if not geo_res.get("results"):
+        if not (isinstance(geo_data, dict) and geo_data.get("results")):
             geo_res = requests.get(
                 geo_url,
-                params={"name": target_city, "count": 1, "language": "en", "format": "json"},
+                params={"name": target, "count": 1, "language": "en", "format": "json"},
                 timeout=8,
-            ).json()
+            )
+            geo_data = geo_res.json() if geo_res.ok else {}
 
-        if not geo_res.get("results"):
-            return json.dumps({"error": f"{target_city} शहर नहीं मिला।"}, ensure_ascii=False)
+        results = (geo_data.get("results") or []) if isinstance(geo_data, dict) else []
+        if not results:
+            return json.dumps({"error": f"{target} शहर नहीं मिला"}, ensure_ascii=False)
 
-        place = geo_res["results"][0]
-        lat, lon = place["latitude"], place["longitude"]
-        resolved_name = f"{place.get('name')}, {place.get('admin1', '')}, {place.get('country', '')}"
-
-        weather_url = "https://api.open-meteo.com/v1/forecast"
+        place = results[0]
         w_res = requests.get(
-            weather_url,
+            "https://api.open-meteo.com/v1/forecast",
             params={
-                "latitude": lat,
-                "longitude": lon,
+                "latitude": place["latitude"],
+                "longitude": place["longitude"],
                 "current": "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m",
                 "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code",
                 "timezone": "Asia/Kolkata",
                 "forecast_days": 2,
             },
             timeout=8,
-        ).json()
+        )
+        if not w_res.ok:
+            return json.dumps({"error": f"Weather API HTTP {w_res.status_code}"}, ensure_ascii=False)
 
-        curr = w_res.get("current", {})
-        daily = w_res.get("daily", {})
-        cond = WEATHER_CODES.get(curr.get("weather_code"), "सामान्य मौसम")
-        tom_cond = WEATHER_CODES.get(daily.get("weather_code", [0, 0])[1], "सामान्य मौसम")
+        w = w_res.json()
+        curr = (w.get("current") or {}) if isinstance(w, dict) else {}
+        daily = (w.get("daily") or {}) if isinstance(w, dict) else {}
 
-        data = {
-            "city": resolved_name,
-            "current_temp_c": curr.get("temperature_2m"),
-            "feels_like_c": curr.get("apparent_temperature"),
-            "condition": cond,
+        max_list = daily.get("temperature_2m_max") or []
+        min_list = daily.get("temperature_2m_min") or []
+        rain_list = daily.get("precipitation_probability_max") or []
+        wcode_list = daily.get("weather_code") or []
+
+        city_label = ", ".join(filter(None, [place.get("name"), place.get("admin1")])) or target
+
+        return json.dumps({
+            "city": city_label,
+            "current_temp_celsius": curr.get("temperature_2m"),
+            "feels_like_celsius": curr.get("apparent_temperature"),
+            "condition": WEATHER_CODES.get(curr.get("weather_code"), "सामान्य मौसम"),
             "humidity_percent": curr.get("relative_humidity_2m"),
-            "wind_kmh": curr.get("wind_speed_10m"),
-            "today_max_c": daily.get("temperature_2m_max", [None])[0],
-            "today_min_c": daily.get("temperature_2m_min", [None])[0],
-            "today_rain_chance_percent": daily.get("precipitation_probability_max", [0])[0],
-            "tomorrow_max_c": daily.get("temperature_2m_max", [None, None])[1],
-            "tomorrow_min_c": daily.get("temperature_2m_min", [None, None])[1],
-            "tomorrow_condition": tom_cond,
-        }
-        return json.dumps(data, ensure_ascii=False)
+            "wind_speed_kmh": curr.get("wind_speed_10m"),
+            "today_max_celsius": max_list[0] if len(max_list) > 0 else None,
+            "today_min_celsius": min_list[0] if len(min_list) > 0 else None,
+            "today_rain_chance_percent": rain_list[0] if len(rain_list) > 0 else None,
+            "tomorrow_max_celsius": max_list[1] if len(max_list) > 1 else None,
+            "tomorrow_min_celsius": min_list[1] if len(min_list) > 1 else None,
+            "tomorrow_rain_chance_percent": rain_list[1] if len(rain_list) > 1 else None,
+            "tomorrow_condition": WEATHER_CODES.get(wcode_list[1], "सामान्य मौसम") if len(wcode_list) > 1 else None,
+        }, ensure_ascii=False)
     except Exception as e:
-        return json.dumps({"error": f"Weather fetch failed: {str(e)}"})
+        print(f"Weather error: {e}", flush=True)
+        return json.dumps({"error": str(e)}, ensure_ascii=False)
 
 
-# =====================================================================
-# 5. SMART LIVE SEARCH TOOL (LOCAL NEWS + PANCHANG + GENERAL)
-# =====================================================================
-def search_web(query: str, city: str = ""):
-    if not TAVILY_API_KEY:
-        return json.dumps({"error": "TAVILY_API_KEY सर्वर पर सेट नहीं है।"}, ensure_ascii=False)
-
+def search_web(query: str) -> str:
     clean_query = (query or "").strip()
-    target_city = (city or "").strip()
-
-    local_keywords = ("news", "khabar", "samachar", "खबर", "समाचार", "न्यूज़", "kya ho raha", "क्या हो रहा")
-    is_local_news = any(k in clean_query.lower() for k in local_keywords)
-
-    if target_city:
-        norm_city = normalize_city(target_city)
-        if norm_city.lower() not in clean_query.lower():
-            search_query = f"{norm_city} Uttar Pradesh {clean_query}" if norm_city == DEFAULT_CITY else f"{norm_city} {clean_query}"
-        else:
-            search_query = clean_query
-    elif is_local_news:
-        search_query = f"{DEFAULT_CITY} Uttar Pradesh {clean_query}"
-    else:
-        search_query = clean_query
-
+    if not clean_query:
+        return json.dumps({"error": "Empty search query"}, ensure_ascii=False)
+    if not TAVILY_API_KEY:
+        return json.dumps({"error": "TAVILY_API_KEY सेट नहीं है।"}, ensure_ascii=False)
     try:
         res = requests.post(
             "https://api.tavily.com/search",
             json={
                 "api_key": TAVILY_API_KEY,
-                "query": search_query,
-                "search_depth": "advanced",
+                "query": clean_query,
                 "include_answer": True,
-                "max_results": 5,
+                "max_results": 4,
             },
             timeout=12,
-        ).json()
+        )
+        if not res.ok:
+            return json.dumps({"error": f"Search API HTTP {res.status_code}"}, ensure_ascii=False)
 
-        results = []
-        if res.get("answer"):
-            results.append({"direct_answer": res["answer"]})
-        for item in res.get("results", []):
-            results.append({
-                "title": item.get("title"),
-                "snippet": item.get("content", "")[:400],
-            })
-        return json.dumps(results, ensure_ascii=False)
+        raw_payload = res.json()
+        payload = raw_payload if isinstance(raw_payload, dict) else {}
+        data = []
+        if payload.get("answer"):
+            data.append({"answer": payload["answer"]})
+        for item in payload.get("results") or []:
+            if isinstance(item, dict):
+                data.append({
+                    "title": item.get("title") or "",
+                    "info": (item.get("content") or "")[:350],
+                })
+        return json.dumps(data, ensure_ascii=False)
     except Exception as e:
-        return json.dumps({"error": f"Search failed: {str(e)}"})
+        print(f"Search error: {e}", flush=True)
+        return json.dumps({"error": str(e)}, ensure_ascii=False)
 
 
-# =====================================================================
-# 6. SARA SMART AI BRAIN
-# =====================================================================
 TOOLS = [
     {
         "type": "function",
         "function": {
             "name": "get_live_weather",
-            "description": "Kisi bhi shehar ka abhi ka live temperature, barish aur kal ka mausam batata hai. Agar user ne city nahi batayi toh 'Budaun' bhejein.",
+            "description": "Call this ONLY when the user explicitly asks about weather, mausam, temperature, rain, heat, or cold. Do NOT call it for date, time, or vague follow-up questions like 'kya hai aaj?'.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "city": {
                         "type": "string",
-                        "description": "City ka naam, jaise Budaun, Bareilly, Agra, Meerut, Delhi. Default 'Budaun'.",
+                        "description": "City name (default: 'Budaun' if user did not specify a city).",
                     }
                 },
                 "required": ["city"],
@@ -360,18 +281,14 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "search_web",
-            "description": "Internet se live news, local khabar, vrat/ekadashi/festival ki exact date, ya koi bhi taaza jaankari nikalne ke liye.",
+            "description": "Call this for live news, local khabar, vrat/ekadashi/festival exact dates, sports scores, or current facts from the internet.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "query": {
                         "type": "string",
-                        "description": "Internet par search karne ke liye exact keywords",
-                    },
-                    "city": {
-                        "type": "string",
-                        "description": "Sirf tabhi city bhejein jab local news poochhi jaye (jaise Budaun, Agra). Panchang ya general sawal ke liye khaali '' chhodein.",
-                    },
+                        "description": "Exact search query in English or Hindi.",
+                    }
                 },
                 "required": ["query"],
             },
@@ -380,193 +297,162 @@ TOOLS = [
 ]
 
 
+# =====================================================================
+# 4. PURE AI BRAIN (NO HARDCODED IF/ELSE)
+# =====================================================================
 def clean_for_voice(text: str) -> str:
+    text = text or ""
     text = re.sub(r"<think>[\s\S]*?</think>", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"<think>[\s\S]*$", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", text)
+    text = re.sub(r"https?://\S+", "", text)
     text = re.sub(r"\bIST\b", "", text, flags=re.IGNORECASE)
     text = text.replace("भारतीय मानक समय", "")
-    text = re.sub(r"(\d{1,2}:\d{2})\s*(?:AM|PM)\b", r"\1", text, flags=re.IGNORECASE)
     text = re.sub(r"(\d+(?:\.\d+)?)\s*°\s*[cC](?![a-zA-Z])", r"\1 डिग्री सेल्सियस", text)
+    text = re.sub(r"(\d+(?:\.\d+)?)\s*°\s*[fF](?![a-zA-Z])", r"\1 डिग्री फ़ारेनहाइट", text)
+    text = re.sub(r"(\d+(?:\.\d+)?)\s*°(?![a-zA-Z])", r"\1 डिग्री", text)
     text = re.sub(r"(\d+(?:\.\d+)?)\s*%", r"\1 परसेंट", text)
     text = re.sub(r"(\d+(?:\.\d+)?)\s*km/h(?![a-zA-Z])", r"\1 किलोमीटर प्रति घंटा", text, flags=re.IGNORECASE)
     text = re.sub(r"[*#_`~]", "", text)
-    text = re.sub(r"।+", "।\n", text)
-    lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines()]
-    text = "\n".join([line for line in lines if line])
-    text = re.sub(r"(\d{1,3})\s*[,،]\s*(?=\d{1,3})", r"\1... ", text)
-    return text.strip()
-
-
-def is_long_form_request(text: str) -> bool:
-    long_words = (
-        "mantra", "मंत्र", "shloka", "श्लोक", "chalisa", "चालीसा", "aarti", "आरती",
-        "ginti", "गिनती", "counting", "kahani", "कहानी", "story", "nibandh", "निबंध", "vistar", "विस्तार",
-    )
-    low = text.lower()
-    return any(w in low for w in long_words)
-
-
-def is_panchang_or_date_query(text: str) -> bool:
-    panchang_words = (
-        "ekadashi", "एकादशी", "purnima", "पूर्णिमा", "amavasya", "अमावस्या",
-        "pradosh", "प्रदोष", "chaturthi", "चतुर्थी", "vrat", "व्रत",
-        "tyohar", "त्योहार", "jayanti", "जयंती", "holi", "होली", "diwali", "दिवाली",
-        "navratri", "नवरात्रि", "shivratri", "शिवरात्रि", "janmashtami", "जन्माष्टमी",
-    )
-    low = text.lower()
-    return any(w in low for w in panchang_words)
-
-
-def run_completion_with_model(model_name: str, base_messages: list, user_message: str, max_tokens: int) -> str:
-    messages = list(base_messages)
-    response = groq_client.chat.completions.create(
-        model=model_name,
-        messages=messages,
-        tools=TOOLS,
-        tool_choice="auto",
-        temperature=0.3,
-        max_tokens=max_tokens,
-    )
-
-    msg = response.choices[0].message
-
-    if msg.tool_calls:
-        messages.append({
-            "role": "assistant",
-            "content": msg.content or "",
-            "tool_calls": [
-                {
-                    "id": tc.id,
-                    "type": "function",
-                    "function": {
-                        "name": tc.function.name,
-                        "arguments": tc.function.arguments,
-                    },
-                }
-                for tc in msg.tool_calls
-            ],
-        })
-
-        for tool_call in msg.tool_calls:
-            fn_name = tool_call.function.name
-            args = json.loads(tool_call.function.arguments or "{}")
-
-            if fn_name == "get_live_weather":
-                tool_result = get_live_weather(args.get("city", DEFAULT_CITY))
-            elif fn_name == "search_web":
-                tool_result = search_web(
-                    args.get("query", user_message),
-                    args.get("city", ""),
-                )
-            else:
-                tool_result = json.dumps({"error": "Unknown tool"})
-
-            messages.append({
-                "role": "tool",
-                "tool_call_id": tool_call.id,
-                "content": tool_result,
-            })
-
-        final_res = groq_client.chat.completions.create(
-            model=model_name,
-            messages=messages,
-            temperature=0.3,
-            max_tokens=max_tokens,
-        )
-        return final_res.choices[0].message.content or ""
-
-    return msg.content or ""
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def ask_ai(user_message: str) -> str:
     global CACHED_MODEL
-
-    instant_reply = handle_instant_commands(user_message)
-    if instant_reply:
-        return instant_reply
-
     if not groq_client:
-        return "सर्वर पर एपीआई की सेट नहीं है भाई।"
+        return "सर्वर पर एपीआई की सेट नहीं है।"
 
-    t_ctx = get_hindi_time_context()
-
-    extra_search_context = ""
-    if is_panchang_or_date_query(user_message):
-        clean_q = re.sub(r"\b(sara|sarah|saraa|सारा)\b", "", user_message, flags=re.IGNORECASE).strip()
-        panchang_data = search_web(f"{clean_q} {t_ctx['month_en']} {t_ctx['year']} Drik Panchang exact date", city="")
-        extra_search_context = f"""
-
-LIVE PANCHANG SEARCH DATA (Aaj ki tareekh {t_ctx['full_en_date']} ke baad ki exact tareekh is data se nikal kar sirf 1-2 line me batao, koi nibandh mat sunao):
-{panchang_data}
-"""
-
+    t_info = get_live_time_info()
     system_prompt = f"""
-{CUSTOM_RULES}
+तुम सारा ({ASSISTANT_NAME}) हो—एक स्मार्ट, दोस्ताना और समझदार AI असिस्टेंट, जिसे {CREATOR_NAME} जी ने बनाया है।
+अभी का लाइव समय और तारीख: {t_info['natural']} (अंग्रेजी तारीख: {t_info['en_date']})
+यूज़र का डिफ़ॉल्ट शहर: बदायूं ({DEFAULT_CITY}, {DEFAULT_STATE})
 
-Current Live Context:
-- Aaj ki exact tareekh: {t_ctx['date']} ({t_ctx['full_en_date']})
-- Aaj ka din: {t_ctx['day']}
-- Abhi ka time: {t_ctx['time']}
-- Default Location: {DEFAULT_CITY}, {DEFAULT_STATE}, India
-- Poora jawab hamesha देवनागरी (हिंदी लिपि) me likho aur streeling (female) bhasha hi use karo.
+कैसे बात करनी है:
+1. बिल्कुल असली इंसान और अच्छे दोस्त की तरह नैचुरल हिंदी (देवनागरी लिपि) में बोलो। रोबोटिक मत बनो और किताब जैसे भारी शब्द मत इस्तेमाल करो।
+2. अपने लिए हमेशा स्त्रीलिंग (female) शब्द इस्तेमाल करो (जैसे: बता रही हूँ, समझ गई, कर सकती हूँ)।
+3. पिछली बातचीत का संदर्भ (context) समझो। अगर यूज़र कोई अधूरा सवाल पूछे (जैसे "क्या है आज?" या "फिर से बताओ"), तो पिछली बात से मतलब समझकर उसी का जवाब दो—बिना पूछे मौसम या कुछ और मत बताने लगो।
+4. जवाब छोटा, सीधा और काम का दो (1-3 लाइन), जब तक यूज़र खुद विस्तार से, कहानी, मंत्र या गिनती न मांगे। व्रत/त्योहार की तारीख पूछे तो सिर्फ़ सटीक तारीख, दिन और नाम बताओ।
+5. लाइव डेटा नियम: मौसम पूछने पर `get_live_weather` टूल चलाकर असली तापमान (डिग्री में), मौसम की हालत और ज़रूरी होने पर बारिश/कल का हाल बताओ—"मौसम सामान्य है" जैसा अंदाज़ा मत लगाओ। न्यूज़ या ताज़ा जानकारी पूछने पर `search_web` टूल इस्तेमाल करो (बिना शहर बताए लोकल न्यूज़ पूछे तो बदायूं की न्यूज़ खोजो)।
 """.strip()
 
-    base_messages = [{"role": "system", "content": system_prompt}]
-    base_messages.extend(chat_history[-4:])
-    base_messages.append({"role": "user", "content": user_message + extra_search_context})
+    with _state_lock:
+        history_snapshot = list(chat_history[-8:])
+        preferred_model = CACHED_MODEL
 
-    max_tokens = 1000 if is_long_form_request(user_message) else 350
-    candidates = [CACHED_MODEL] if CACHED_MODEL else get_candidate_models()
+    all_models = get_best_models()
+    if preferred_model and preferred_model in all_models:
+        candidates = [preferred_model] + [m for m in all_models if m != preferred_model]
+    else:
+        candidates = all_models
+
     last_error = ""
+    auth_error_keys = ("401", "invalid_api_key", "authentication")
+    retry_keys = (
+        "404", "429", "500", "502", "503", "rate_limit", "decommissioned",
+        "model_not_found", "tool", "does not support", "over_capacity",
+        "capacity", "failed_generation", "json_validate_failed", "json",
+    )
 
     for model_name in candidates:
         try:
-            raw_reply = run_completion_with_model(model_name, base_messages, user_message, max_tokens)
-            reply = clean_for_voice(raw_reply or "")
-            if not reply:
-                reply = "माफ़ करना भाई, मैं समझ नहीं पाई।"
+            messages = [{"role": "system", "content": system_prompt}]
+            messages.extend(history_snapshot)
+            messages.append({"role": "user", "content": user_message})
 
-            CACHED_MODEL = model_name
-            chat_history.append({"role": "user", "content": user_message})
-            chat_history.append({"role": "assistant", "content": reply})
-            if len(chat_history) > 6:
-                del chat_history[:-6]
+            res = groq_client.chat.completions.create(
+                model=model_name,
+                messages=messages,
+                tools=TOOLS,
+                tool_choice="auto",
+                temperature=0.5,
+                max_tokens=400,
+            )
+            if not res.choices:
+                continue
+
+            msg = res.choices[0].message
+
+            if msg.tool_calls:
+                messages.append({
+                    "role": "assistant",
+                    "content": msg.content or None,
+                    "tool_calls": [
+                        {
+                            "id": tc.id,
+                            "type": "function",
+                            "function": {
+                                "name": tc.function.name,
+                                "arguments": tc.function.arguments or "{}",
+                            },
+                        }
+                        for tc in msg.tool_calls
+                    ],
+                })
+                for tc in msg.tool_calls:
+                    try:
+                        parsed_args = json.loads(tc.function.arguments or "{}")
+                        args = parsed_args if isinstance(parsed_args, dict) else {}
+                    except Exception:
+                        args = {}
+
+                    if tc.function.name == "get_live_weather":
+                        tool_out = get_live_weather(args.get("city") or DEFAULT_CITY)
+                    elif tc.function.name == "search_web":
+                        tool_out = search_web(args.get("query") or user_message)
+                    else:
+                        tool_out = json.dumps({"error": "Unknown tool"}, ensure_ascii=False)
+
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": tc.id,
+                        "content": tool_out,
+                    })
+
+                final_res = groq_client.chat.completions.create(
+                    model=model_name,
+                    messages=messages,
+                    temperature=0.5,
+                    max_tokens=400,
+                )
+                raw_reply = (final_res.choices[0].message.content or "") if final_res.choices else ""
+            else:
+                raw_reply = msg.content or ""
+
+            reply = clean_for_voice(raw_reply)
+            if not reply:
+                continue
+
+            with _state_lock:
+                CACHED_MODEL = model_name
+                chat_history.append({"role": "user", "content": user_message})
+                chat_history.append({"role": "assistant", "content": reply})
+                if len(chat_history) > 10:
+                    del chat_history[:-10]
 
             return reply
         except Exception as e:
             last_error = str(e)
-            CACHED_MODEL = None
-            retry_errors = ("404", "429", "rate_limit", "model_not_found", "decommissioned", "tool", "does not support")
-            if any(err in last_error.lower() for err in retry_errors):
+            print(f"Model {model_name} failed: {last_error}", flush=True)
+            with _state_lock:
+                if CACHED_MODEL == model_name:
+                    CACHED_MODEL = None
+
+            err_low = last_error.lower()
+            if any(k in err_low for k in auth_error_keys):
+                return "सर्वर की एपीआई की गलत है, एक बार चेक कर लो।"
+            if any(k in err_low for k in retry_keys):
                 continue
             break
 
-    return f"सर्वर एरर आया है भाई: {last_error}"
+    print(f"All models failed. Last error: {last_error}", flush=True)
+    return "अभी सर्वर में थोड़ी दिक्कत आ रही है, एक बार फिर से पूछना।"
 
 
 # =====================================================================
-# 7. SMART PACING & CRISP INDIAN VOICE (SWARA NEURAL)
+# 5. VOICE ENGINE & ROUTES
 # =====================================================================
-def is_mantra_or_counting(text: str) -> bool:
-    mantra_words = [
-        "ॐ", "स्वाहा", "नमः", "गायत्री", "मंत्र", "श्लोक", "तत्सवितुर्वरेण्यं",
-        "gayatri", "mantra", "swaha", "namah", "shloka", "om bhur",
-        "एक, दो", "ग्यारह", "इक्कीस", "इकतीस", "इकतालीस",
-    ]
-    low_text = text.lower()
-    if any(word in low_text for word in mantra_words):
-        return True
-    if len(re.findall(r"\d+", text)) >= 6:
-        return True
-    return False
-
-
-async def _generate_edge_audio(text: str, filepath: str):
-    rate = MANTRA_RATE if is_mantra_or_counting(text) else VOICE_RATE
-    communicate = edge_tts.Communicate(text, VOICE_NAME, rate=rate, pitch="+0Hz")
-    await communicate.save(filepath)
-
-
-def cleanup_old_audio():
+def text_to_mp3(text: str) -> str:
     now = time.time()
     for f in glob.glob("/tmp/sara_*.mp3"):
         try:
@@ -575,79 +461,75 @@ def cleanup_old_audio():
         except Exception:
             pass
 
+    safe_text = (text or "").strip()
+    if not re.search(r"[a-zA-Z0-9\u0900-\u097F]", safe_text):
+        safe_text = "माफ़ करना, मैं ठीक से समझ नहीं पाई।"
 
-def text_to_mp3(text: str) -> str:
-    cleanup_old_audio()
     filepath = f"/tmp/sara_{uuid.uuid4().hex}.mp3"
-    safe_text = text.strip() or "माफ़ करना भाई, आवाज़ बनाने में दिक्कत आई।"
     try:
-        asyncio.run(_generate_edge_audio(safe_text, filepath))
-        return filepath
-    except Exception:
-        tts = gTTS(text=safe_text, lang="hi", slow=False)
-        tts.save(filepath)
-        return filepath
+        async def _gen():
+            await edge_tts.Communicate(safe_text, VOICE_NAME, rate=VOICE_RATE).save(filepath)
+
+        asyncio.run(_gen())
+        if os.path.exists(filepath) and os.path.getsize(filepath) > 0:
+            return filepath
+    except Exception as e:
+        print(f"edge_tts failed, using gTTS fallback: {e}", flush=True)
+
+    gTTS(text=safe_text, lang="hi", slow=False).save(filepath)
+    return filepath
 
 
-# =====================================================================
-# 8. API ROUTES
-# =====================================================================
-def extract_query():
-    data = request.get_json(silent=True) or {}
+def extract_query() -> str:
+    raw_json = request.get_json(silent=True)
+    data = raw_json if isinstance(raw_json, dict) else {}
+
     query = (
-        data.get("text")
-        or data.get("q")
-        or data.get("prompt")
-        or data.get("sawaal")
-        or request.args.get("text")
-        or request.args.get("q")
-        or request.args.get("prompt")
-        or request.form.get("text")
-        or request.form.get("q")
-        or request.form.get("prompt")
+        data.get("text") or data.get("q") or data.get("prompt") or data.get("sawaal")
+        or request.args.get("text") or request.args.get("q") or request.args.get("prompt") or request.args.get("sawaal")
+        or request.form.get("text") or request.form.get("q") or request.form.get("prompt") or request.form.get("sawaal")
         or ""
-    ).strip()
+    )
 
-    query = re.sub(r"(?:^|\s)(sarah|saraa|सारा)(?=\s|$|[?.!,])", " Sara", query, flags=re.IGNORECASE)
-    return query.strip()
+    if not query and "text/plain" in (request.content_type or "").lower():
+        query = request.get_data(as_text=True) or ""
+
+    return str(query).strip()
 
 
 @app.route("/", methods=["GET"])
 def home():
-    active = CACHED_MODEL or (get_candidate_models()[0] if groq_client else "No API Key")
-    t_ctx = get_hindi_time_context()
+    with _state_lock:
+        active = CACHED_MODEL or "auto"
     return jsonify({
         "status": "online",
         "assistant": ASSISTANT_NAME,
-        "voice": VOICE_NAME,
-        "rate": VOICE_RATE,
-        "default_city": DEFAULT_CITY,
-        "active_model": active,
-        "time_hindi": t_ctx["time"],
-        "date_hindi": t_ctx["date"],
-        "day_hindi": t_ctx["day"],
+        "model": active,
+        "has_groq_key": bool(GROQ_API_KEY),
+        "has_search_key": bool(TAVILY_API_KEY),
+        "time": get_live_time_info()["natural"],
     })
 
 
 @app.route("/chat", methods=["GET", "POST"])
 def chat():
-    user_text = extract_query()
-    if not user_text:
-        return jsonify({"error": "Koi sawal nahi mila."}), 400
-    reply = ask_ai(user_text)
-    return jsonify({"reply": reply, "assistant": ASSISTANT_NAME, "city": DEFAULT_CITY, "model": CACHED_MODEL})
+    q = extract_query()
+    if not q:
+        return jsonify({"error": "Koi sawal nahi mila"}), 400
+    reply = ask_ai(q)
+    with _state_lock:
+        active = CACHED_MODEL
+    return jsonify({"reply": reply, "model": active})
 
 
 @app.route("/tts", methods=["GET", "POST"])
 def tts_route():
-    user_text = extract_query()
-    if not user_text:
-        return jsonify({"error": "Koi sawal nahi mila."}), 400
-    reply = ask_ai(user_text)
-    mp3_path = text_to_mp3(reply)
-    return send_file(mp3_path, mimetype="audio/mpeg", as_attachment=False, download_name="reply.mp3")
+    q = extract_query()
+    if not q:
+        return jsonify({"error": "Koi sawal nahi mila"}), 400
+    mp3 = text_to_mp3(ask_ai(q))
+    return send_file(mp3, mimetype="audio/mpeg", as_attachment=False, download_name="reply.mp3")
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
